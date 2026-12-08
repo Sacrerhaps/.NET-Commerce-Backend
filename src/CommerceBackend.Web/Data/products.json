@@ -1,0 +1,327 @@
+[
+  {
+    "slug": "aster-executive-bundle",
+    "name": "Aster Executive Bundle",
+    "category": "Executive Bundles",
+    "price": 520000.0,
+    "sku": "",
+    "images": [
+      "/img/product/aster-executive-bundle/1.webp",
+      "/img/product/aster-executive-bundle/2.webp"
+    ],
+    "dimensions": [
+      "Desk 200 x 90 x 75 cm",
+      "Credenza 180 x 45 x 75 cm"
+    ],
+    "short": "",
+    "temporary": true
+  },
+  {
+    "slug": "plain-executive-bundle",
+    "name": "Plain Executive Bundle",
+    "category": "Executive Bundles",
+    "price": 198500.0,
+    "sku": "",
+    "images": [
+      "/img/product/plain-executive-bundle/1.webp",
+      "/img/product/plain-executive-bundle/2.webp"
+    ],
+    "dimensions": [
+      "Desk 200 x 90 x 75 cm",
+      "Credenza 180 x 45 x 75 cm"
+    ],
+    "short": "",
+    "temporary": true
+  },
+  {
+    "slug": "halden-executive-bundle",
+    "name": "Halden Executive Bundle",
+    "category": "Executive Bundles",
+    "price": 172000.0,
+    "sku": "",
+    "images": [
+      "/img/product/halden-executive-bundle/1.webp",
+      "/img/product/halden-executive-bundle/2.webp"
+    ],
+    "dimensions": [
+      "Desk 200 x 90 x 75 cm",
+      "Credenza 180 x 45 x 75 cm"
+    ],
+    "short": "",
+    "temporary": true
+  },
+  {
+    "slug": "ostra-executive-bundle",
+    "name": "Ostra Executive Bundle",
+    "category": "Executive Bundles",
+    "price": 96500.0,
+    "sku": "",
+    "images": [
+      "/img/product/ostra-executive-bundle/1.webp",
+      "/img/product/ostra-executive-bundle/2.webp"
+    ],
+    "dimensions": [
+      "Desk 200 x 90 x 75 cm",
+      "Credenza 180 x 45 x 75 cm"
+    ],
+    "short": "",
+    "temporary": true
+  },
+  {
+    "slug": "harbor-executive-bundle",
+    "name": "Harbor Executive Bundle",
+    "category": "Executive Bundles",
+    "price": 68000.0,
+    "sku": "",
+    "images": [
+      "/img/product/harbor-executive-bundle/1.webp",
+      "/img/product/harbor-executive-bundle/2.webp"
+    ],
+    "dimensions": [
+      "Desk 200 x 90 x 75 cm",
+      "Credenza 180 x 45 x 75 cm"
+    ],
+    "short": "",
+    "temporary": true
+  },
+  {
+    "slug": "ember-mesh-manager-chair",
+    "name": "Ember Mesh Manager Chair",
+    "category": "Manager Chairs",
+    "price": 21400.0,
+    "sku": "",
+    "images": [
+      "/img/product/ember-mesh-manager-chair/1.webp",
+      "/img/product/ember-mesh-manager-chair/2.webp"
+    ],
+    "dimensions": [
+      "W 66 x D 68 x H 118 cm"
+    ],
+    "short": "",
+    "temporary": true
+  },
+  {
+    "slug": "fjord-mesh-manager-chair",
+    "name": "Fjord Mesh Manager Chair",
+    "category": "Manager Chairs",
+    "price": 17900.0,
+    "sku": "",
+    "images": [
+      "/img/product/fjord-mesh-manager-chair/1.webp",
+      "/img/product/fjord-mesh-manager-chair/2.webp"
+    ],
+    "dimensions": [
+      "W 66 x D 68 x H 118 cm"
+    ],
+    "short": "",
+    "temporary": true
+  },
+  {
+    "slug": "solo-upholstered-manager-chair",
+    "name": "Solo Upholstered Manager Chair",
+    "category": "Manager Chairs",
+    "price": 12600.0,
+    "sku": "",
+    "images": [
+      "/img/product/solo-upholstered-manager-chair/1.webp",
+      "/img/product/solo-upholstered-manager-chair/2.webp"
+    ],
+    "dimensions": [
+      "W 66 x D 68 x H 118 cm"
+    ],
+    "short": "",
+    "temporary": true
+  },
+  {
+    "slug": "onyx-mesh-manager-chair",
+    "name": "Onyx Mesh Manager Chair",
+    "category": "Manager Chairs",
+    "price": 9800.0,
+    "sku": "",
+    "images": [
+      "/img/product/onyx-mesh-manager-chair/1.webp",
+      "/img/product/onyx-mesh-manager-chair/2.webp"
+    ],
+    "dimensions": [
+      "W 66 x D 68 x H 118 cm"
+    ],
+    "short": "",
+    "temporary": true
+  },
+  {
+    "slug": "alma-upholstered-manager-chair",
+    "name": "Alma Upholstered Manager Chair",
+    "category": "Manager Chairs",
+    "price": 5200.0,
+    "sku": "",
+    "images": [
+      "/img/product/alma-upholstered-manager-chair/1.webp",
+      "/img/product/alma-upholstered-manager-chair/2.webp"
+    ],
+    "dimensions": [
+      "W 66 x D 68 x H 118 cm"
+    ],
+    "short": "",
+    "temporary": true
+  },
+  {
+    "slug": "linden-three-seat-sofa",
+    "name": "Linden 3-Seat Sofa",
+    "category": "Sofas",
+    "price": 38900.0,
+    "sku": "LIN-300",
+    "images": [
+      "/img/product/linden-three-seat-sofa/1.webp",
+      "/img/product/linden-three-seat-sofa/2.webp"
+    ],
+    "dimensions": [
+      "W 220 x D 92 x H 84 cm"
+    ],
+    "short": "Three-seat sofa with a solid beech frame.",
+    "temporary": false
+  },
+  {
+    "slug": "linden-two-seat-sofa",
+    "name": "Linden 2-Seat Sofa",
+    "category": "Sofas",
+    "price": 29500.0,
+    "sku": "LIN-200",
+    "images": [
+      "/img/product/linden-two-seat-sofa/1.webp",
+      "/img/product/linden-two-seat-sofa/2.webp"
+    ],
+    "dimensions": [
+      "W 170 x D 92 x H 84 cm"
+    ],
+    "short": "Two-seat version of the Linden sofa.",
+    "temporary": false
+  },
+  {
+    "slug": "brook-corner-sofa",
+    "name": "Brook Corner Sofa",
+    "category": "Sofas",
+    "price": 54000.0,
+    "sku": "BRK-C01",
+    "images": [
+      "/img/product/brook-corner-sofa/1.webp",
+      "/img/product/brook-corner-sofa/2.webp"
+    ],
+    "dimensions": [
+      "W 280 x D 180 x H 82 cm"
+    ],
+    "short": "Modular corner sofa with a chaise.",
+    "temporary": false
+  },
+  {
+    "slug": "brook-armchair",
+    "name": "Brook Armchair",
+    "category": "Sofas",
+    "price": 16800.0,
+    "sku": "BRK-A01",
+    "images": [
+      "/img/product/brook-armchair/1.webp",
+      "/img/product/brook-armchair/2.webp"
+    ],
+    "dimensions": [
+      "W 86 x D 88 x H 80 cm"
+    ],
+    "short": "Armchair that pairs with the Brook sofas.",
+    "temporary": false
+  },
+  {
+    "slug": "stem-side-table",
+    "name": "Stem Side Table",
+    "category": "Tables",
+    "price": 4200.0,
+    "sku": "STM-S01",
+    "images": [
+      "/img/product/stem-side-table/1.webp",
+      "/img/product/stem-side-table/2.webp"
+    ],
+    "dimensions": [
+      "D 45 x H 50 cm"
+    ],
+    "short": "Round side table with a powder-coated steel base.",
+    "temporary": false
+  },
+  {
+    "slug": "stem-coffee-table",
+    "name": "Stem Coffee Table",
+    "category": "Tables",
+    "price": 7600.0,
+    "sku": "STM-C01",
+    "images": [
+      "/img/product/stem-coffee-table/1.webp",
+      "/img/product/stem-coffee-table/2.webp"
+    ],
+    "dimensions": [
+      "D 80 x H 38 cm"
+    ],
+    "short": "Round coffee table in the Stem family.",
+    "temporary": false
+  },
+  {
+    "slug": "arc-coffee-table",
+    "name": "Arc Coffee Table",
+    "category": "Tables",
+    "price": 9100.0,
+    "sku": "ARC-C01",
+    "images": [
+      "/img/product/arc-coffee-table/1.webp",
+      "/img/product/arc-coffee-table/2.webp"
+    ],
+    "dimensions": [
+      "W 110 x D 60 x H 40 cm"
+    ],
+    "short": "Oval coffee table with an oak top.",
+    "temporary": false
+  },
+  {
+    "slug": "tarn-bar-stool",
+    "name": "Tarn Bar Stool",
+    "category": "Stools and poufs",
+    "price": 3300.0,
+    "sku": "TRN-B01",
+    "images": [
+      "/img/product/tarn-bar-stool/1.webp",
+      "/img/product/tarn-bar-stool/2.webp"
+    ],
+    "dimensions": [
+      "D 40 x H 76 cm"
+    ],
+    "short": "Bar stool with a footrest.",
+    "temporary": false
+  },
+  {
+    "slug": "tarn-counter-stool",
+    "name": "Tarn Counter Stool",
+    "category": "Stools and poufs",
+    "price": 2900.0,
+    "sku": "TRN-C01",
+    "images": [
+      "/img/product/tarn-counter-stool/1.webp",
+      "/img/product/tarn-counter-stool/2.webp"
+    ],
+    "dimensions": [
+      "D 40 x H 66 cm"
+    ],
+    "short": "Counter-height stool for kitchen islands.",
+    "temporary": false
+  },
+  {
+    "slug": "pebble-pouf",
+    "name": "Pebble Pouf",
+    "category": "Stools and poufs",
+    "price": 2400.0,
+    "sku": "PBL-P01",
+    "images": [
+      "/img/product/pebble-pouf/1.webp",
+      "/img/product/pebble-pouf/2.webp"
+    ],
+    "dimensions": [
+      "D 55 x H 40 cm"
+    ],
+    "short": "Knitted pouf for waiting areas.",
+    "temporary": false
+  }
+]

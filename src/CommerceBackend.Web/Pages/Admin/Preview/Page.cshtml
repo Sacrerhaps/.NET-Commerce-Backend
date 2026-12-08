@@ -1,0 +1,36 @@
+@page "/admin/preview/page/{id:int}"
+@model SitePageModel
+@{
+    var k = Model.Record!;
+    ViewData["Title"] = "Preview: " + k.Title;
+    if (k.Type == CommerceBackend.Web.Data.PageType.Blog) { ViewData["Kicker"] = "Site · Blog"; ViewData["Menu"] = "blog"; ViewData["Guide"] = "blog-post"; }
+    else { ViewData["Kicker"] = "Site · Pages"; ViewData["Menu"] = "pages"; }
+    ViewData["Sub"] = "Shows how the draft will look on the site without publishing it. Only staff can see it and search engines are blocked.";
+}
+<link rel="stylesheet" href="~/css/panel-page.css" asp-append-version="true">
+<script src="~/js/panel-preview.js" asp-append-version="true" defer></script>
+
+<div class="p-card p-preview" data-preview>
+  <div class="p-preview__parent">
+    <form method="get" class="p-preview__version">
+      <label for="preview-version">Shown version</label>
+      <select class="p-input p-select" id="preview-version" name="version" data-preview-version>
+        @foreach (var s in Model.Versions){<option value="@s.Id" selected="@s.Selected">@s.Label</option>}
+      </select>
+      <noscript><button class="p-btn p-btn--ghost p-btn--sm" type="submit">Show</button></noscript>
+    </form>
+    <div class="p-acts" role="group" aria-label="Device width">
+      <button class="p-btn p-btn--ghost p-btn--sm" type="button" data-device="100%" aria-pressed="true">Desktop</button>
+      <button class="p-btn p-btn--ghost p-btn--sm" type="button" data-device="768px" aria-pressed="false">Tablet</button>
+      <button class="p-btn p-btn--ghost p-btn--sm" type="button" data-device="390px" aria-pressed="false">Phone</button>
+    </div>
+    <div class="p-acts">
+      <a class="p-btn p-btn--ghost p-btn--sm" href="@Model.StorefrontAddress" target="_blank" rel="noopener">Open in a new tab ↗</a>
+      <a class="p-btn p-btn--teal p-btn--sm" href="/admin/page/@k.Id">Back to the editor</a>
+    </div>
+  </div>
+  <p class="p-hint">@Model.Label. This view shows saved content; unsaved changes in the editor are not shown here.</p>
+  <div class="p-preview__stage">
+    <iframe class="p-preview__frame" src="@Model.StorefrontAddress" title="Page preview" data-preview-frame referrerpolicy="same-origin"></iframe>
+  </div>
+</div>

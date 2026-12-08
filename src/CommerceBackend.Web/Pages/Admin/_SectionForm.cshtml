@@ -1,0 +1,45 @@
+@model SectionFormModel
+@using System.Text.Json.Nodes
+@using CommerceBackend.Web.Infrastructure.Content
+@*
+  Form of the selected section (right column): the fields of the type are rendered from the schema, "View" has choices only (no free values).
+  It carries the same id as the item in the section list (data-section). Hidden fields: type and the hidden flag.
+*@
+@{
+    var t = Model.Type!;
+    var id = Model.Id;
+    var fields = Model.Section["fields"] as JsonObject ?? [];
+    var view = Model.Section["view"] as JsonObject;
+}
+<div class="p-section-form" data-section-form="@id" id="section-@id" role="region" aria-label="@t.Label">
+  <input type="hidden" name="@SectionForm.TypeName(id)" value="@t.Key">
+  <input type="hidden" name="@SectionForm.HiddenName(id)" value="@(Model.Hidden ? "1" : "")" data-hidden-input>
+  <div class="p-card__h"><h2>@t.Label</h2></div>
+  <p class="p-hint">@t.Description</p>
+  @* Errors of the section itself (not allowed on this page type, too many on a page): not tied to a field. *@
+  @foreach (var h in Model.Context.Errors(id, null)){<p class="p-alert p-alert--bad" role="alert">@h</p>}
+  @foreach (var a in t.Fields)
+  {
+      <partial name="_SectionField" model="new FieldFormModel(id, a, a.Key, a.Key, fields[a.Key], Model.Context)" />
+  }
+  @if (t.View.Count > 0)
+  {
+    <details class="p-view">
+      <summary class="p-link">View</summary>
+      <div class="p-row">
+        @foreach (var g in t.View)
+        {
+            var options = SectionSchema.ViewOptions[g];
+            var selected = SectionSchema.Text(view?[SectionSchema.ViewName(g)]) ?? options[0].Value;
+            var label = g switch { ViewSetting.Background => "Background", ViewSetting.Gap => "Vertical gap", ViewSetting.Width => "Width", _ => "Alignment" };
+            <div class="p-field">
+              <label for="g-@id-@SectionSchema.ViewName(g)">@label</label>
+              <select class="p-input p-select" id="g-@id-@SectionSchema.ViewName(g)" name="@SectionForm.ViewName(id, g)">
+                @foreach (var s in options){<option value="@s.Value" selected="@(selected == s.Value)">@s.Label</option>}
+              </select>
+            </div>
+        }
+      </div>
+    </details>
+  }
+</div>

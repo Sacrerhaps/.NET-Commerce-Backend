@@ -1,0 +1,136 @@
+@page "/admin/requests/{id:int?}"
+@model RequestsModel
+@using CommerceBackend.Web.Infrastructure.Content
+@using CommerceBackend.Web.Infrastructure.Panel
+@using CommerceBackend.Web.Data
+@{
+    ViewData["Title"] = "Incoming requests"; ViewData["Kicker"] = "Sales"; ViewData["Menu"] = "requests";
+    ViewData["Sub"] = "Received from the contact form and the corporate quote form on the site. Every request stays here; it is not lost even if the notification e-mail does not go out.";
+    var s = Model.Numbers;
+    FilterChip[] typeChips = [
+        ListAddress.Chip(Request, "type", null, "All", s["all"]),
+        ListAddress.Chip(Request, "type", "contact", "Contact", s["contact"]),
+        ListAddress.Chip(Request, "type", "quote", "Corporate quote", s["quote"]),
+    ];
+    FilterChip[] statusChips = [
+        ListAddress.Chip(Request, "status", "new", "New", s["new"]),
+        ListAddress.Chip(Request, "status", "read", "Read", s["read"]),
+        ListAddress.Chip(Request, "status", "replied", "Replied", s["replied"]),
+    ];
+    string Label(RequestStatus d) => d switch { RequestStatus.New => "p-tag p-tag--teal", RequestStatus.Replied => "p-tag p-tag--ok", _ => "p-tag" };
+    string Digits(string phone) => string.Concat(phone.Where(c => char.IsAsciiDigit(c) || c == '+'));
+}
+<link rel="stylesheet" href="~/css/panel-request.css" asp-append-version="true">
+
+@if (Model.Selected is { } t)
+{
+  var anonymous = t.Anonymization is not null;
+  var replySubject = Uri.EscapeDataString((t.Type == RequestType.Quote ? "Your quote request" : "Your message") + " regarding");
+  <section class="p-card p-request" aria-labelledby="request-title">
+    <div class="p-card__h">
+      <h2 id="request-title">Request #@t.Id · @RequestsModel.TypeName(t.Type)</h2>
+      <span class="@Label(t.Status)">@RequestsModel.StatusName(t.Status)</span>
+    </div>
+    <p class="p-hint">@RequestsModel.Time(t.CreationDate)@if (t.PageAddress is { } pageNo){<text> · sent from page </text><a class="p-link" href="@pageNo" target="_blank" rel="noopener">@pageNo</a>}</p>
+    @if (anonymous)
+    {
+      <p class="p-alert p-alert--warning" role="note">Personal data was emptied on @RequestsModel.Time(t.Anonymization!.Value) because the retention period ended; only the type, date and page remain.</p>
+    }
+    <dl class="p-request__fields">
+      @if (t.Company is { } company){<dt>Company</dt><dd>@company</dd>}
+      <dt>Name</dt><dd>@t.Name</dd>
+      @if (t.Phone is { } phone){<dt>Phone</dt><dd><a class="p-link" href="phone:@Digits(phone)">@phone</a></dd>}
+      @if (t.Email is { } email){<dt>E-mail</dt><dd><a class="p-link" href="mailto:@email">@email</a></dd>}
+      @if (t.Products is { } products){<dt>Products and quantity</dt><dd class="p-request__text">@products</dd>}
+      @if (t.Message is { } message){<dt>Message</dt><dd class="p-request__text">@message</dd>}
+      @if (t.IpSummary is { } ip){<dt>Sender id</dt><dd><span class="p-request__identity" title="Digest of the IP address: requests from the same source carry the same id; the IP itself is not stored">@ip</span></dd>}
+    </dl>
+    @if (!anonymous)
+    {
+    <div class="p-acts">
+      @if (t.Email is { } e){<a class="p-btn p-btn--teal" href="@($"mailto:{e}?subject={replySubject}")">Reply by e-mail</a>}
+      @if (t.Phone is { } phone2){<a class="p-btn p-btn--ghost" href="phone:@Digits(phone2)">Call</a>}
+    </div>
+    }
+    <form method="post" asp-page-handler="Status" asp-route-id="@t.Id" class="p-form p-request__status">
+      <input type="hidden" name="Version" value="@PanelPageModel.VersionValue(t)">
+      <label class="p-field" for="request-status"><span>Status</span>
+        <select class="p-input p-select" id="request-status" name="NewStatus">
+          @foreach (var d in new[] { RequestStatus.New, RequestStatus.Read, RequestStatus.Replied })
+          {
+            <option value="@RequestsModel.StatusValue(d)" selected="@(t.Status == d)">@RequestsModel.StatusName(d)</option>
+          }
+        </select>
+      </label>
+      <button class="p-btn p-btn--ghost" type="submit">Save status</button>
+    </form>
+
+    <h3 class="p-request__alt">Notification e-mail</h3>
+    @if (Model.Emails.Count == 0)
+    {
+      <p class="p-hint">@(t.CreationDate < DateTime.UtcNow.AddDays(-EmailRetention.RetentionDay)
+        ? $"No e-mail record: the records of finished e-mails are deleted after {EmailRetention.RetentionDay} days."
+        : "No e-mail was written: when the request arrived, Settings, Notification recipients, Quote and contact request recipients was empty. The request stays only here.")</p>
+    }
+    else
+    {
+      <table class="p-table p-table--frequent">
+        <thead><tr><th>Recipient</th><th>Status</th><th>Attempt</th><th>Time</th></tr></thead>
+        <tbody>
+        @foreach (var e in Model.Emails)
+        {
+          <tr>
+            <td data-label="Recipient">@e.Recipient</td>
+            <td data-label="Status"><span class="p-tag@(e.Status == EmailStatus.Sent ? " p-tag--ok" : e.Status == EmailStatus.SendFailed ? " p-tag--bad" : " p-tag--warn")">@RequestsModel.EmailStatusName(e.Status)</span>@if (e.LastError is { } h){<br /><small class="p-hint">@h</small>}</td>
+            <td data-label="Attempt">@e.Attempt</td>
+            <td data-label="Time">@RequestsModel.Time(e.SendingTime ?? e.Time)</td>
+          </tr>
+        }
+        </tbody>
+      </table>
+    }
+
+    <form method="post" asp-page-handler="Delete" asp-route-id="@t.Id" class="p-form p-request__delete" data-confirmation data-back-irreversible
+          data-confirmation-title="Delete request #@t.Id?"
+          data-confirmation-summary="All details of the request are deleted from the record on the site and from the copy in the e-mail queue. The notification e-mail that reached the recipient's mailbox is not deleted; you must delete it by hand. Use this for a personal data deletion request or an unwanted message.">
+      <input type="hidden" name="Version" value="@PanelPageModel.VersionValue(t)">
+      <button class="p-btn p-btn--ghost p-btn--sm" type="submit">Delete request</button>
+    </form>
+    <p><a class="p-link" href="/admin/requests">← All requests</a></p>
+  </section>
+}
+
+<partial name="_FilterChips" model="typeChips" />
+<partial name="_FilterChips" model="statusChips" />
+
+<section class="p-card">
+  @if (Model.List is null || Model.List.Items.Count == 0)
+  {
+    <p class="p-hint">@(s["all"] == 0 ? "No requests yet. They appear here when a contact or quote form on the site is sent." : "No request matches this filter.")</p>
+  }
+  else
+  {
+    <table class="p-table p-request-list">
+      <thead><tr><th>No</th><th>Received</th><th>Type</th><th>From</th><th>Contact</th><th>Summary</th><th>Status</th></tr></thead>
+      <tbody>
+      @foreach (var x in Model.List.Items)
+      {
+        <tr class="@(x.Status == RequestStatus.New ? "is-new" : null)@(Model.Id == x.Id ? " is-selected" : null)">
+          <td data-label="No"><a class="p-link" href="/admin/requests/@x.Id">#@x.Id</a></td>
+          <td data-label="Received">@RequestsModel.Time(x.Date)</td>
+          <td data-label="Type">@RequestsModel.TypeName(x.Type)</td>
+          <td data-label="From"><a class="p-link" href="/admin/requests/@x.Id"><b>@x.Name</b></a>@if (x.Company is { } f){<br /><small class="p-hint">@f</small>}</td>
+          <td data-label="Contact">
+            @if (x.Phone is { } phone){<a class="p-link" href="phone:@Digits(phone)">@phone</a>}
+            @if (x.Phone is not null && x.Email is not null){<br />}
+            @if (x.Email is { } ep){<a class="p-link" href="mailto:@ep">@ep</a>}
+          </td>
+          <td data-label="Summary" class="p-request__summary">@(x.Summary is { } o ? (o.Length > 120 ? o[..120] + "…" : o) : "")</td>
+          <td data-label="Status"><span class="@Label(x.Status)">@RequestsModel.StatusName(x.Status)</span></td>
+        </tr>
+      }
+      </tbody>
+    </table>
+    <partial name="_Pagination" model="Model.List.Info" />
+  }
+</section>

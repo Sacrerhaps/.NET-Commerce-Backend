@@ -1,0 +1,81 @@
+@model PreviewStorefrontModel
+@using CommerceBackend.Web.Infrastructure.Content
+@using CommerceBackend.Web.Pages.Admin.Preview
+@using CommerceBackend.Web.Data
+@{
+    Layout = null;
+    var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+    void Fields(StorefrontFields v, IReadOnlyList<FieldDefinition> definitions)
+    {
+        foreach (var a in definitions)
+        {
+            switch (a.Tip)
+            {
+                case FieldType.Text or FieldType.LongText when v.Text(a.Key) is { } m:
+                    <p><b>@a.Label:</b> @m</p>
+                    break;
+                case FieldType.RichText when v.Html(a.Key) is { } h:
+                    <div class="rich">@Html.Raw(h)</div>
+                    break;
+                case FieldType.Image when v.Address(a.Key) is { } g:
+                    <figure><img src="@g" alt="" loading="lazy"><figcaption>@a.Label</figcaption></figure>
+                    break;
+                case FieldType.Url or FieldType.Document or FieldType.Selection when v.Address(a.Key) is { } u:
+                    <p><b>@a.Label:</b> <code>@u</code></p>
+                    break;
+                case FieldType.Number when v.Number(a.Key) is { } n:
+                    <p><b>@a.Label:</b> @n.ToString(tr)</p>
+                    break;
+                case FieldType.YesNo:
+                    <p><b>@a.Label:</b> @(v.YesNo(a.Key) ? "Yes" : "No")</p>
+                    break;
+                case FieldType.Category or FieldType.Categories or FieldType.Products when v.Ids(a.Key) is { Count: > 0 } k:
+                    <p><b>@a.Label:</b> @string.Join(", ", k)</p>
+                    break;
+                case FieldType.Rows:
+                    var rows = v.Rows(a.Key);
+                    if (rows.Count == 0) break;
+                    <p><b>@a.Label</b></p>
+                    <ol>
+                        @foreach (var s in rows)
+                        {
+                            <li>@{ Fields(s, a.RowFields); }</li>
+                        }
+                    </ol>
+                    break;
+            }
+        }
+    }
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>@Model.SitePage.Title</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; margin: 0; color: #1d2433; background: #fff; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
+  section { border-top: 1px solid #dde1e8; padding: 20px 0; }
+  section > h2 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #5b6578; margin: 0 0 12px; }
+  img { max-width: 100%; height: auto; }
+  figure { margin: 0 0 12px; }
+  figcaption { font-size: 12px; color: #5b6578; }
+  ol { padding-left: 20px; }
+  .hidden { opacity: .5; }
+</style>
+</head>
+<body>
+<main>
+  <h1>@Model.SitePage.Title</h1>
+  @foreach (var b in Model.Sections)
+  {
+    <section id="@b.Id">
+      <h2>@b.Type.Label</h2>
+      @{ Fields(b, b.Type.Fields); }
+    </section>
+  }
+</main>
+</body>
+</html>

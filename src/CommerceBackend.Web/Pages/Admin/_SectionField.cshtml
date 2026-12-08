@@ -1,0 +1,161 @@
+@model FieldFormModel
+@using System.Globalization
+@using System.Text.Json.Nodes
+@using CommerceBackend.Web.Infrastructure
+@using CommerceBackend.Web.Infrastructure.Content
+@*
+  Form of a section field (rendered from the schema): the input, the help text and the "If left empty" note depend on the type and come from the schema.
+  Field names follow the SectionForm protocol (b:{sectionId}:a:{field}); for row fields the name is b:{sectionId}:a:{list}:{rowCode}:{subField}.
+  __ID__ and __K__ in row templates are replaced with real ids in the script (panel-page.js).
+*@
+@{
+    var a = Model.Field;
+    var name = SectionForm.Name(Model.SectionId, Model.Path);
+    var id = ("a-" + Model.SectionId + "-" + Model.Path).Replace(':', '-');
+    var tr = CultureInfo.GetCultureInfo("tr-TR");
+    var errors = Model.Context.Errors(Model.SectionId, Model.ErrorPath).ToList();
+    var text = SectionSchema.Text(Model.Value) ?? "";
+    var requiredMarker = a.Required && a.ConditionField is null;
+    // A "Cannot be saved." note on a required field is noise (the asterisk already says it); only meaningful empty behavior is shown.
+    var emptyNote = a.Empty == "Cannot be saved." ? "" : a.Empty;
+}
+@if (a.Tip == FieldType.Rows)
+{
+    var rows = Model.Value as JsonArray ?? [];
+    var list = Model.Path;
+    <fieldset class="p-rows" data-rows="@a.Key" data-en-many="@a.MaxItems">
+      <legend>@a.Label@if (requiredMarker){<span aria-hidden="true"> *</span>}</legend>
+      @if (a.Help.Length > 0){<p class="p-hint">@a.Help</p>}
+      @if (emptyNote.Length > 0){<p class="p-hint p-hint--empty"><b>If left empty:</b> @emptyNote</p>}
+      <input type="hidden" name="@SectionForm.ListMarker(Model.SectionId, list)" value="1">
+      <ol class="p-sort p-row-list" data-sort data-row-list aria-label="@a.Label">
+        @for (var i = 0; i < rows.Count; i++)
+        {
+            var row = rows[i] as JsonObject ?? [];
+            var code = Model.Context.RowCode(row, i);
+            <partial name="_SectionRow" model="new RowFormModel(Model.SectionId, a, list, code, row, i, Model.Context)" />
+        }
+      </ol>
+      <template data-row-template>
+        <partial name="_SectionRow" model="new RowFormModel(Model.SectionId, a, list, SectionForm.RowCode, new JsonObject(), -1, Model.Context)" />
+      </template>
+      <button class="p-btn p-btn--ghost p-btn--sm" type="button" data-row-add>+ @a.Label: add row</button>
+      @foreach (var h in errors){<p class="p-alert p-alert--bad" role="alert">@h</p>}
+    </fieldset>
+    return;
+}
+<div class="p-field" data-field="@a.Key">
+  @if (a.Tip is FieldType.Categories or FieldType.Products)
+  {
+    <span class="p-label" id="@id-e">@a.Label@if (requiredMarker){<span aria-hidden="true"> *</span>}</span>
+  }
+  else
+  {
+    <label for="@id">@a.Label@if (requiredMarker){<span aria-hidden="true"> *</span>}</label>
+  }
+  @switch (a.Tip)
+  {
+      case FieldType.LongText:
+          <textarea class="p-input p-area" id="@id" name="@name" rows="3" maxlength="@a.Limit" help="@a.Help" empty="@emptyNote">@text</textarea>
+          break;
+      case FieldType.RichText:
+          <textarea class="p-area p-area--long" id="@id" name="@name" maxlength="@a.Limit" data-rich-text help="@a.Help" empty="@emptyNote">@text</textarea>
+          break;
+      case FieldType.Image:
+          <div class="p-image-field" data-image-field data-width="@(a.ImageWidth ?? MediaPath.StorefrontWidth)">
+            <img class="p-image-field__preview" src="@(text.Length > 0 ? text : null)" alt="" loading="lazy" hidden="@(text.Length == 0)">
+            <div class="p-image-field__check">
+              <input class="p-input" type="text" id="@id" name="@name" value="@text" maxlength="@a.Limit" spellcheck="false" autocomplete="off" help="@a.Help" empty="@emptyNote" data-image-path />
+              <div class="p-acts">
+                <button class="p-btn p-btn--ghost p-btn--sm" type="button" data-media-select>Choose from media</button>
+                <button class="p-btn p-btn--ghost p-btn--sm" type="button" data-image-clear>Remove</button>
+              </div>
+            </div>
+          </div>
+          break;
+      case FieldType.Document:
+          <div class="p-document-field" data-document-field>
+            <input class="p-input" type="text" id="@id" name="@name" value="@text" maxlength="@a.Limit" spellcheck="false" autocomplete="off" readonly placeholder="No file yet" help="@a.Help" empty="@emptyNote" data-document-path />
+            <div class="p-acts">
+              <label class="p-btn p-btn--ghost p-btn--sm p-document-field__select">Upload PDF<input class="p-sr" type="file" accept="application/pdf,.pdf" data-document-file></label>
+              <a class="p-btn p-btn--ghost p-btn--sm" href="@(text.Length > 0 ? text : null)" target="_blank" rel="noopener" hidden="@(text.Length == 0)" data-document-open>Open ↗</a>
+              <button class="p-btn p-btn--ghost p-btn--sm" type="button" data-document-clear>Remove</button>
+            </div>
+            <p class="p-hint p-document-field__status" aria-live="polite" hidden data-document-status></p>
+          </div>
+          break;
+      case FieldType.Number:
+          var number = SectionSchema.Decimal(Model.Value) is { } d ? d.ToString("0.##", tr) : text;
+          <input class="p-input" type="text" inputmode="decimal" id="@id" name="@name" value="@number" maxlength="12" autocomplete="off" help="@a.Help" empty="@emptyNote" />
+          break;
+      case FieldType.YesNo:
+          var open = Model.Value is JsonValue ev && ev.TryGetValue<bool>(out var b) && b;
+          <input type="hidden" name="@name" value="0">
+          <label class="p-roles"><input class="p-check" type="checkbox" id="@id" name="@name" value="1" checked="@open"> Yes</label>
+          if (a.Help.Length > 0) { <p class="p-hint">@a.Help</p> }
+          break;
+      case FieldType.Selection:
+          <select class="p-input p-select" id="@id" name="@name" help="@a.Help" empty="@emptyNote">
+            @if (!a.Required || text.Length == 0){<option value="" selected="@(text.Length == 0)">Not selected</option>}
+            @foreach (var s in a.Options){<option value="@s.Value" selected="@(text == s.Value)">@s.Label</option>}
+            @if (text.Length > 0 && a.Options.All(s => s.Value != text)){<option value="@text" selected>@text (invalid)</option>}
+          </select>
+          break;
+      case FieldType.Category:
+          var selected = SectionSchema.FullNumber(Model.Value);
+          <select class="p-input p-select" id="@id" name="@name" help="@a.Help" empty="@emptyNote">
+            <option value="" selected="@(selected is null)">Not selected</option>
+            @foreach (var k in Model.Context.Categories){<option value="@k.Id" selected="@(selected == k.Id)">@k.Name@(k.Active ? "" : " (inactive)")</option>}
+          </select>
+          break;
+      case FieldType.SharedPage:
+          <select class="p-input p-select" id="@id" name="@name" help="@a.Help" empty="@emptyNote">
+            <option value="" selected="@(text.Length == 0)">Not selected</option>
+            @foreach (var o in Model.Context.SharedPages){<option value="@o.Key" selected="@(text == o.Key)">@o.Title</option>}
+            @if (text.Length > 0 && Model.Context.SharedPages.All(o => o.Key != text)){<option value="@text" selected>@text (not found)</option>}
+          </select>
+          break;
+      case FieldType.Categories:
+          var selectedCategories = (Model.Value as JsonArray ?? []).Select(SectionSchema.FullNumber).OfType<int>().Distinct().ToList();
+          var sortedCategories = selectedCategories.Select(i => Model.Context.Categories.FirstOrDefault(k => k.Id == i)).OfType<CategoryOption>()
+              .Concat(Model.Context.Categories.Where(k => !selectedCategories.Contains(k.Id))).ToList();
+          <input type="hidden" name="@SectionForm.ListMarker(Model.SectionId, Model.Path)" value="1">
+          @if (a.Help.Length > 0){<p class="p-hint">@a.Help</p>}
+          <ol class="p-sort p-selection-list" data-sort aria-labelledby="@id-e">
+            @foreach (var k in sortedCategories)
+            {
+                <li class="p-sort__item" data-sort-item data-sort-name="@k.Name">
+                  <button type="button" class="p-sort__hold" data-sort-handle aria-label="Move: @k.Name">⋮⋮</button>
+                  <label class="p-roles"><input class="p-check" type="checkbox" name="@name" value="@k.Id" checked="@selectedCategories.Contains(k.Id)"> @k.Name@(k.Active ? "" : " (inactive)")</label>
+                  <span class="p-sort__buttons"><button type="button" data-sort-up aria-label="Move up">↑</button><button type="button" data-sort-down aria-label="Move down">↓</button></span>
+                </li>
+            }
+          </ol>
+          if (emptyNote.Length > 0) { <p class="p-hint p-hint--empty"><b>If left empty:</b> @emptyNote</p> }
+          break;
+      case FieldType.Products:
+          var selectedProducts = (Model.Value as JsonArray ?? []).Select(SectionSchema.FullNumber).OfType<int>().Distinct().ToList();
+          <input type="hidden" name="@SectionForm.ListMarker(Model.SectionId, Model.Path)" value="1">
+          @if (a.Help.Length > 0){<p class="p-hint">@a.Help</p>}
+          <ol class="p-sort p-selection-list" data-sort data-product-list aria-labelledby="@id-e" data-name="@name" data-en-many="@a.MaxItems">
+            @foreach (var u in selectedProducts)
+            {
+                var uName = Model.Context.ProductNames.GetValueOrDefault(u) ?? ("Product " + u.ToString(CultureInfo.InvariantCulture) + " (not found)");
+                <li class="p-sort__item" data-sort-item data-sort-name="@uName">
+                  <button type="button" class="p-sort__hold" data-sort-handle aria-label="Move: @uName">⋮⋮</button>
+                  <input type="hidden" name="@name" value="@u">
+                  <span class="p-selection-list__name">@uName</span>
+                  <span class="p-sort__buttons"><button type="button" data-sort-up aria-label="Move up">↑</button><button type="button" data-sort-down aria-label="Move down">↓</button><button type="button" data-product-remove aria-label="Remove: @uName">×</button></span>
+                </li>
+            }
+          </ol>
+          <button class="p-btn p-btn--ghost p-btn--sm" type="button" data-product-select>+ Add product</button>
+          if (emptyNote.Length > 0) { <p class="p-hint p-hint--empty"><b>If left empty:</b> @emptyNote</p> }
+          break;
+      default:
+          <input class="p-input" type="text" id="@id" name="@name" value="@text" maxlength="@a.Limit" autocomplete="off" inputmode="@(a.Tip == FieldType.Url ? "url" : null)"
+                 spellcheck="@(a.Tip == FieldType.Text ? "true" : "false")" help="@a.Help" empty="@emptyNote" data-summary="@(a.Tip == FieldType.Text ? "1" : null)" />
+          break;
+  }
+  @foreach (var h in errors){<p class="p-alert p-alert--bad" role="alert">@h</p>}
+</div>

@@ -1,0 +1,19 @@
+@model IEnumerable<FilterChip>
+@* Filter chips (built with ListAddress.Chip). Clicking the selected chip removes the filter; changing a filter returns to page 1. *@
+@{ var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR"); }
+<div class="p-chips" role="group" aria-label="Filters">
+  @foreach (var c in Model)
+  {
+    <a class="p-chip@(c.Selected ? " is-on" : "")" href="@c.Address" aria-current="@(c.Selected ? "true" : null)">
+      @(c.Label)
+      @if (c.Quantity is int quantity)
+      {
+        <b>@quantity.ToString("N0", tr)</b>
+      }
+      @if (c.Selected)
+      {
+        <span class="p-chip__x" aria-hidden="true">×</span>
+      }
+    </a>
+  }
+</div>

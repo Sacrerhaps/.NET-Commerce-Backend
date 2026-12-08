@@ -1,0 +1,104 @@
+@model MenuItemFormModel
+@using CommerceBackend.Web.Infrastructure.Content
+@using CommerceBackend.Web.Data
+@*
+  A menu item row (drag, arrow buttons, indent, delete). Field names: m:{position}:o:{rowCode}:{field}; the order is the DOM order of the
+  "m:{position}:s" fields. Only the target field for the chosen target type is shown (the other fields are hidden and disabled, so they are not posted).
+  In the template, __K__ is replaced by a new row code in the script (panel-menus.js).
+*@
+@{
+    var o = Model.Item;
+    var k = Model.Position;
+    string Name(string field) => $"m:{k}:o:{o.Code}:{field}";
+    string Identity(string field) => $"mo-{k}-{o.Code}-{field}";
+    bool Type(MenuTargetType t) => o.TargetType == t;
+}
+<li class="p-sort__item p-menu-item@(o.Level == 2 ? " is-alt" : "")@(o.Warning is not null ? " has-warning" : "")" data-sort-item data-sort-name="@(o.Label.Length > 0 ? o.Label : "Menu item")" data-item>
+  <button type="button" class="p-sort__hold" data-sort-handle aria-label="Move: @(o.Label.Length > 0 ? o.Label : "Menu item")">⋮⋮</button>
+  <div class="p-menu-item__fields">
+    <input type="hidden" name="m:@k:s" value="@o.Code">
+    <input type="hidden" name="@Name("id")" value="@o.Id">
+    <input type="hidden" name="@Name("level")" value="@o.Level" data-level-input>
+    <div class="p-menu-item__parent">
+      <div class="p-field p-menu-item__label">
+        <label for="@Identity("label")">Label</label>
+        <input class="p-input" type="text" id="@Identity("label")" name="@Name("label")" value="@o.Label" maxlength="@CommerceDb.ShortText" autocomplete="off" data-label />
+      </div>
+      <div class="p-field p-menu-item__type">
+        <label for="@Identity("targetType")">Where it goes</label>
+        <select class="p-input p-select" id="@Identity("targetType")" name="@Name("targetType")" data-target-type>
+          <option value="Url" selected="@Type(MenuTargetType.Url)">Address (inside the site or external)</option>
+          <option value="Category" selected="@Type(MenuTargetType.Category)">Category</option>
+          <option value="SitePage" selected="@Type(MenuTargetType.SitePage)">Page</option>
+          <option value="Product" selected="@Type(MenuTargetType.Product)">Product</option>
+          <option value="LegalText" selected="@Type(MenuTargetType.LegalText)">Legal text</option>
+          <option value="CategoriesAutomatic" selected="@Type(MenuTargetType.CategoriesAutomatic)">Automatic from categories</option>
+          <option value="Blog" selected="@Type(MenuTargetType.Blog)">Blog (post list)</option>
+          @if (k is MenuPosition.Parent or MenuPosition.Mobile)
+          {
+          <option value="Group" selected="@Type(MenuTargetType.Group)">Group title (no link, opens its sub-items)</option>
+          }
+        </select>
+      </div>
+    </div>
+    <div class="p-menu-item__target">
+      <div class="p-field" data-target="Url" hidden="@(!Type(MenuTargetType.Url))">
+        <label for="@Identity("url")">Address</label>
+        <input class="p-input" type="text" id="@Identity("url")" name="@Name("url")" value="@o.Url" maxlength="@CommerceDb.PathLength" autocomplete="off" spellcheck="false" placeholder="/products or https://…" disabled="@(!Type(MenuTargetType.Url))" />
+      </div>
+      <div class="p-field" data-target="Category" hidden="@(!Type(MenuTargetType.Category))">
+        <label for="@Identity("category")">Category</label>
+        <select class="p-input p-select" id="@Identity("category")" name="@Name("category")" disabled="@(!Type(MenuTargetType.Category))">
+          <option value="" selected="@(o.Category is null)">Choose</option>
+          @foreach (var c in Model.Context.Categories){<option value="@c.Id" selected="@(o.Category == c.Id)">@c.Name@(c.Active ? "" : " (inactive)")</option>}
+        </select>
+      </div>
+      <div class="p-field" data-target="SitePage" hidden="@(!Type(MenuTargetType.SitePage))">
+        <label for="@Identity("page")">Page</label>
+        <select class="p-input p-select" id="@Identity("page")" name="@Name("page")" disabled="@(!Type(MenuTargetType.SitePage))">
+          <option value="" selected="@(o.SitePage is null)">Choose</option>
+          @foreach (var (sid, sad) in Model.Context.Pages){<option value="@sid" selected="@(o.SitePage == sid)">@sad</option>}
+        </select>
+      </div>
+      <div class="p-field" data-target="Product" hidden="@(!Type(MenuTargetType.Product))">
+        <span class="p-label">Product</span>
+        <div class="p-menu-product">
+          <input type="hidden" name="@Name("product")" value="@o.Product" data-product-input disabled="@(!Type(MenuTargetType.Product))">
+          <span class="p-menu-product__name" data-product-name>@(o.ProductName ?? (o.Product is null ? "Not selected" : "Product " + o.Product + " (not found)"))</span>
+          <button class="p-btn p-btn--ghost p-btn--sm" type="button" data-product-select>Select product</button>
+        </div>
+      </div>
+      <div class="p-field" data-target="LegalText" hidden="@(!Type(MenuTargetType.LegalText))">
+        <label for="@Identity("legal")">Legal text</label>
+        <select class="p-input p-select" id="@Identity("legal")" name="@Name("legal")" disabled="@(!Type(MenuTargetType.LegalText))">
+          <option value="" selected="@(o.Legal is null)">Choose</option>
+          @foreach (var h in LegalTextInfo.All){<option value="@((int)h.Type)" selected="@(o.Legal == (int)h.Type)">@h.Name</option>}
+        </select>
+      </div>
+      <div class="p-field" data-target="CategoriesAutomatic" hidden="@(!Type(MenuTargetType.CategoriesAutomatic))">
+        <label for="@Identity("quantity")">How many categories</label>
+        <input class="p-input" type="text" inputmode="numeric" id="@Identity("quantity")" name="@Name("quantity")" value="@o.Quantity" maxlength="3" autocomplete="off" placeholder="All when empty" disabled="@(!Type(MenuTargetType.CategoriesAutomatic))" />
+        <p class="p-hint">In storefront category order, each category that has products becomes its own link; the label is only shown here.</p>
+      </div>
+      <div class="p-field" data-target="Blog" hidden="@(!Type(MenuTargetType.Blog))">
+        <p class="p-hint">Goes to the blog page (/blog). If there is no visible post, the item is not shown on the storefront; it appears when the first post is published.</p>
+      </div>
+      <div class="p-field" data-target="Group" hidden="@(!Type(MenuTargetType.Group))">
+        <p class="p-hint">No link: it opens the items you put under it (a panel with images in the main menu, an expandable list in the mobile menu). If no visible item is left under it, the group is not shown on the site.</p>
+      </div>
+      <div class="p-menu-item__option">
+        <label class="p-roles"><input class="p-check" type="checkbox" name="@Name("active")" value="1" checked="@o.Active"> Active<input type="hidden" name="@Name("active")" value="0"></label>
+        <label class="p-roles"><input class="p-check" type="checkbox" name="@Name("newTab")" value="1" checked="@o.NewTab"> Open in a new tab<input type="hidden" name="@Name("newTab")" value="0"></label>
+      </div>
+    </div>
+    @if (o.Warning is not null){<p class="p-alert p-alert--warning" role="status" data-warning>@o.Warning</p>}
+    @if (o.Error is not null){<p class="p-alert p-alert--bad" role="alert">@o.Error</p>}
+  </div>
+  <span class="p-sort__buttons">
+    <button type="button" data-item-indent aria-label="Make sub-item (move under the item above)" title="Make sub-item">→</button>
+    <button type="button" data-item-outdent aria-label="Move to top level" title="Move to top level">←</button>
+    <button type="button" data-sort-up aria-label="Move up">↑</button>
+    <button type="button" data-sort-down aria-label="Move down">↓</button>
+    <button type="button" data-item-delete aria-label="Remove item from the menu" title="Remove from menu">×</button>
+  </span>
+</li>

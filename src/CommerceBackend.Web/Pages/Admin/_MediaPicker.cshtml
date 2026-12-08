@@ -1,0 +1,37 @@
+@model CommerceBackend.Web.Pages.Admin.MediaPicker
+@* Pick a single image from the media library (category cover, color sample). Search is a GET (it does not discard what was typed in the form,
+   and it is separate from the page's other forms); each result is chosen with its own small POST form. *@
+<details class="p-media-select" open="@(Model.Search is not null)">
+  <summary class="p-link">@Model.Title</summary>
+  <form method="get" class="p-media-select__search" role="search">
+    @foreach (var (name, value) in Model.SearchHidden)
+    {
+      <input type="hidden" name="@name" value="@value">
+    }
+    <input class="p-input" type="search" name="@Model.SearchParameter" value="@Model.Search" placeholder="File name or alt text" aria-label="Search media">
+    <button class="p-btn p-btn--ghost p-btn--sm" type="submit">Search</button>
+  </form>
+  @if (Model.Results.Count == 0)
+  {
+    <p class="p-hint">@(Model.Search is null ? "There are no images in the media library. Upload one from the Media screen first." : "No image matches the search.")</p>
+  }
+  else
+  {
+    <p class="p-hint">@(Model.Search is null ? "The " + Model.Results.Count + " most recently uploaded images." : Model.Results.Count + " results (at most " + MediaPicker.Quantity + ").") Tap an image to select it.</p>
+    <ul class="p-media-select__list">
+      @foreach (var m in Model.Results)
+      {
+        <li>
+          <form method="post" asp-page-handler="@Model.Handler" asp-all-route-data="@(new Dictionary<string, string>(Model.Rota))">
+            <input type="hidden" name="Version" value="@Model.Version">
+            <input type="hidden" name="MediaId" value="@m.Id">
+            <button type="submit" class="p-media-select__item" aria-label="Select: @m.Name">
+              <img src="@m.Small" alt="" loading="lazy">
+              <span>@m.Name</span>
+            </button>
+          </form>
+        </li>
+      }
+    </ul>
+  }
+</details>

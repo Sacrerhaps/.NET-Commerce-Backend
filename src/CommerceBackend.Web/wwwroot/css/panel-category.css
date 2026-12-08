@@ -1,0 +1,96 @@
+/* Commerce panel: categories, swatch colors, product color options and bundle parts.
+   Builds on the variables and components of panel.css; single column at 390 px. */
+
+/* --- Categories: tree on the left, selected category on the right --- */
+.p-kat{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:18px;align-items:start}
+.p-kat__tree,.p-kat__detail{display:grid;gap:18px;min-width:0}
+.p-tree,.p-tree__alt{gap:6px}
+.p-tree__item{display:block;padding:0;border:0;background:none}
+.p-tree__row{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:12px;background:var(--white);min-width:0}
+.p-tree__item.is-selected>.p-tree__row{border-color:var(--teal);box-shadow:0 0 0 1px var(--teal)}
+.p-tree__item.is-dragging>.p-tree__row{border-color:var(--teal);box-shadow:0 10px 26px rgba(13,20,22,.18);background:var(--card)}
+.p-tree__name{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.p-tree__name:hover{color:var(--teal)}
+.p-tree__number{white-space:nowrap;letter-spacing:.06em}
+.p-tree__alt{margin:6px 0 0 24px;padding-left:10px;border-left:1px dashed var(--line)}
+.p-tree__alt:empty{display:none}
+.p-area--short{min-height:72px}
+.p-kat__cover{display:flex;gap:14px;align-items:flex-start;margin-bottom:12px}
+.p-kat__cover-img{width:120px;aspect-ratio:1;object-fit:cover;border-radius:12px;border:1px solid var(--line);background:var(--beige)}
+.p-kat__cover .p-hint{margin:4px 0 10px}
+.p-kat__products{max-height:640px;overflow:auto;padding-right:4px}
+.p-kat__no{min-width:2ch;text-align:right}
+.p-kat__name{display:flex;flex-direction:column;min-width:0;flex:1}
+.p-kat__name a{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.p-kat__name small{color:var(--soft);font-size:12px}
+.p-kat__target{border:0;display:grid;gap:8px}
+.p-kat__target legend{font-weight:600;font-size:13px;margin-bottom:6px}
+.p-kat__target label{display:flex;gap:8px;align-items:center;font-size:13.5px}
+
+/* --- Media picker (cover, sample) --- */
+.p-media-select{margin-top:6px}
+.p-media-select summary{cursor:pointer;list-style:none;display:inline-block;padding:4px 0}
+.p-media-select summary::-webkit-details-marker{display:none}
+.p-media-select__search{display:flex;gap:8px;margin:10px 0 8px}
+.p-media-select__list{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:8px}
+.p-media-select__item{display:flex;flex-direction:column;gap:4px;width:100%;border:1px solid var(--line);border-radius:12px;background:var(--white);padding:4px;cursor:pointer;font:inherit;color:inherit;text-align:left}
+.p-media-select__item:hover,.p-media-select__item:focus-visible{border-color:var(--teal);outline:none}
+.p-media-select__item img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:9px;background:var(--beige)}
+.p-media-select__item span{font-size:11.5px;color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* --- Swatch colors --- */
+.p-color{display:inline-block;width:28px;height:28px;border-radius:50%;flex:0 0 auto;border:1px solid var(--line);background:var(--beige) center/cover no-repeat;vertical-align:middle}
+.p-color--empty{background:repeating-linear-gradient(45deg,var(--beige),var(--beige) 4px,var(--card) 4px,var(--card) 8px)}
+.p-swatch__group{display:grid;gap:12px}
+.p-swatch__parent{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.p-swatch__parent h2{font-size:16px;font-weight:600}
+.p-swatch__color{display:flex;align-items:center;gap:10px;min-width:0}
+.p-swatch__color b{font-weight:600}
+.p-swatch__color small{display:block;color:var(--soft);font-size:12px}
+.p-swatch__add{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end}
+.p-swatch__hex{display:flex;gap:8px;align-items:center}
+.p-swatch__hex input[type=color]{width:42px;height:40px;padding:2px;border:1px solid var(--line);border-radius:10px;background:var(--white);cursor:pointer;flex:0 0 auto}
+.p-swatch__select{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.p-swatch__select .p-chip{display:inline-flex;align-items:center;gap:6px}
+.p-swatch__layout{display:grid;gap:14px;margin-bottom:18px;border-color:color-mix(in srgb,var(--teal) 45%,var(--line))}
+.p-swatch__layout .p-card__h{margin-bottom:0}
+
+/* --- Product tabs: color options and bundle parts --- */
+.p-tab-card{display:grid;gap:14px}
+.p-color-table .p-input{max-width:150px}
+.p-color-table td{vertical-align:middle}
+.p-bag{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
+.p-bag .p-field{flex:1;min-width:200px}
+.p-row-warning{color:var(--warn);font-size:12px;font-weight:600}
+.p-bundle__summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.p-bundle__summary div{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--white)}
+.p-bundle__summary b{display:block;font-size:20px;font-weight:600;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.p-bundle__summary .p-mono{display:block;margin-bottom:6px}
+.p-bundle__part{flex-wrap:wrap;row-gap:8px}
+.p-bundle__part .p-kat__name{flex:1 1 180px}
+.p-bundle__fields{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.p-bundle__fields label{display:flex;gap:6px;align-items:center;font-size:12.5px;color:var(--soft);white-space:nowrap}
+.p-bundle__fields .p-input{width:auto}
+.p-bundle__quantity{max-width:76px}
+.p-bundle__price{max-width:140px}
+.p-bundle__search{display:flex;gap:8px;flex-wrap:wrap}
+.p-bundle__search .p-input{flex:1;min-width:180px}
+
+@media(max-width:1100px){
+  .p-kat{grid-template-columns:1fr}
+  /* The selected category form comes first, so nobody has to look for it below the tree on a phone. */
+  .p-kat--selected .p-kat__detail{order:-1}
+}
+@media(max-width:820px){
+  .p-swatch__add{grid-template-columns:1fr}
+  .p-bundle__summary{grid-template-columns:1fr}
+  .p-tree__alt{margin-left:12px;padding-left:6px}
+  .p-tree__row{flex-wrap:wrap}
+  .p-tree__row .p-sort__buttons{margin-left:auto}
+  .p-color-table .p-input{max-width:none}
+  /* Product order within a category: the label and buttons drop below so the name does not wrap to a second line. */
+  .p-kat__products .p-sort__item{flex-wrap:wrap;row-gap:6px}
+  .p-kat__products .p-kat__name{flex:1 1 150px}
+  .p-kat__products .p-thumb{width:38px;height:38px}
+  .p-kat__no{display:none}
+}

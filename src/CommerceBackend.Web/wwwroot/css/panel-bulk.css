@@ -1,0 +1,61 @@
+/* Bulk operation and CSV screens. Uses the panel design language (panel.css); only layout specific to these screens. */
+.p-bulk-step{list-style:none}
+.p-bulk-selection,.p-bulk-form,.p-bulk-preview,.p-csv-card{margin-bottom:18px}
+.p-bulk-selection h2,.p-bulk-form h2,.p-csv-card h2{font-size:16px;font-weight:600}
+.p-bulk-selection p{margin-top:6px}
+.p-bulk-selection .p-btn{margin-top:12px}
+.p-bulk-form fieldset{border:0;min-width:0}
+.p-bulk-form legend{font-weight:600;font-size:13.5px;margin-bottom:8px}
+.p-bulk-types{display:flex;flex-wrap:wrap;gap:8px}
+.p-bulk-type{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:30px;padding:8px 14px;cursor:pointer;background:var(--white);font-size:13.5px}
+.p-bulk-type:has(input:checked){border-color:var(--teal);box-shadow:0 0 0 3px color-mix(in srgb,var(--teal) 14%,transparent)}
+.p-bulk-type input{accent-color:var(--teal)}
+.p-bulk-field{display:grid;gap:12px;padding:14px 16px;border:1px solid var(--line)!important;border-radius:14px;background:color-mix(in srgb,var(--beige) 40%,transparent)}
+.p-bulk-options{display:flex;flex-wrap:wrap;gap:6px 18px}
+.p-bulk-options label{display:inline-flex;align-items:center;gap:7px;font-size:13.5px;cursor:pointer}
+.p-bulk-options input{accent-color:var(--teal)}
+.p-bulk-options--alt{flex-direction:column}
+.p-bulk-box{display:flex;align-items:center;gap:8px;font-size:13.5px;cursor:pointer}
+.p-bulk-short{max-width:220px}
+.p-bulk-buttons{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+/* Only the fields of the selected operation are visible. Browsers without :has support show all of them (the form still works). */
+@supports selector(:has(*)){
+  .p-bulk-form .p-bulk-field{display:none}
+  .p-bulk-form:has([name="Operation.Type"][value="price"]:checked) [data-type="price"],
+  .p-bulk-form:has([name="Operation.Type"][value="stock"]:checked) [data-type="stock"],
+  .p-bulk-form:has([name="Operation.Type"][value="category"]:checked) [data-type="category"],
+  .p-bulk-form:has([name="Operation.Type"][value="publish-take"]:checked) [data-type="publish-take"],
+  .p-bulk-form:has([name="Operation.Type"][value="inactive-take"]:checked) [data-type="inactive-take"],
+  .p-bulk-form:has([name="Operation.Type"][value="sales-type"]:checked) [data-type="sales-type"],
+  .p-bulk-form:has([name="Operation.Type"][value="shipping-class"]:checked) [data-type="shipping-class"],
+  .p-bulk-form:has([name="Operation.Type"][value="swatch"]:checked) [data-type="swatch"]{display:grid}
+}
+.p-bulk-effect{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.p-bulk-effect .p-stat{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--white)}
+.p-bulk-effect .p-stat b{font-size:22px}
+.p-bulk-h3{font-size:14px;font-weight:600;margin:18px 0 8px}
+.p-bulk-rows td{vertical-align:top}
+.p-bulk-skipped{margin-top:16px}
+.p-bulk-skipped summary{cursor:pointer;font-weight:600;font-size:13.5px;padding:6px 0}
+.p-bulk-warning{display:block;margin-top:16px}
+.p-bulk-warning ul{margin:8px 0 0 18px;display:grid;gap:4px}
+.p-bulk-apply{display:grid;gap:12px;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.p-csv-error td{color:var(--bad)}
+.p-csv-file{display:grid;gap:12px}
+@media(max-width:1100px){.p-bulk-effect{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:820px){
+  /* On phones the steps fit one row: number and short name */
+  .p-bulk-step{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:14px}
+  .p-bulk-step .p-step{min-width:0;flex-direction:column;gap:4px;padding:8px 4px;text-align:center;border-radius:12px}
+  .p-bulk-step .p-step small{display:none}
+  .p-bulk-step .p-step b{font-size:11.5px;line-height:1.25}
+  .p-bulk-step .p-step i{width:24px;height:24px;font-size:12px}
+  .p-bulk-short{max-width:none}
+  .p-bulk-type{flex:1 1 calc(50% - 8px);justify-content:flex-start;border-radius:14px}
+  .p-bulk-field{padding:12px}
+  .p-bulk-buttons .p-btn{width:100%;justify-content:center}
+}
+@media(max-width:420px){
+  .p-bulk-effect .p-stat{padding:10px 12px}
+  .p-bulk-effect .p-stat b{font-size:18px}
+}

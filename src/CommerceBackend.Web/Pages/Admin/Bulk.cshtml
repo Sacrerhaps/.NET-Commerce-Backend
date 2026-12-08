@@ -1,0 +1,349 @@
+@page "/admin/bulk"
+@model BulkModel
+@using System.Globalization
+@using CommerceBackend.Web.Shared
+@using CommerceBackend.Web.Pages.Admin.Products
+@{
+    ViewData["Title"] = "Bulk operation"; ViewData["Kicker"] = "Catalog"; ViewData["Menu"] = "bulk";
+    ViewData["Sub"] = "Selection, operation, preview, confirmation, apply. Apply runs in one database transaction: either everything is written or nothing. It cannot be undone.";
+    var tr = CultureInfo.GetCultureInfo("tr-TR");
+    var i = Model.Operation;
+    var plan = Model.Plan;
+    var selection = Model.Selection;
+    var step = !selection.Var ? 1 : plan is null ? 2 : 3;
+    string Number(int n) => n.ToString("N0", tr);
+    string Percent(decimal d) => (d > 0 ? "+" : "") + "%" + d.ToString("0.0", tr);
+    string Difference(BulkRow s) => s.Difference is not { } f ? "" : (f > 0 ? "+" : "−") + MoneyMath.Show(Math.Abs(f)) + (s.Ratio is { } o ? " (" + Percent(o) + ")" : "");
+    string? Status(int a) => step == a ? "is-on" : step > a ? "is-done" : null;
+}
+<link rel="stylesheet" href="~/css/panel-bulk.css" asp-append-version="true">
+
+<ol class="p-steps p-bulk-step" aria-label="Steps">
+  <li class="p-step @Status(1)"><i>1</i><span><b>Selection</b><small>From the product list</small></span></li>
+  <li class="p-step @Status(2)"><i>2</i><span><b>Operation</b><small>What changes</small></span></li>
+  <li class="p-step @Status(3)"><i>3</i><span><b>Preview and confirmation</b><small>Old to new</small></span></li>
+  <li class="p-step"><i>4</i><span><b>Apply</b><small>Written in one transaction</small></span></li>
+</ol>
+
+<section class="p-card p-bulk-selection" aria-labelledby="selection-title">
+  @if (!selection.Var)
+  {
+    <h2 id="selection-title">Select products first</h2>
+    <p class="p-hint">A bulk operation starts from the product list: check rows and press <b>Bulk operation with selected</b>, or apply a filter and press <b>Bulk operation with all matching products</b>.</p>
+    <a class="p-btn" href="/admin/products">Go to the product list</a>
+  }
+  else
+  {
+    <div class="p-card__h">
+      <h2 id="selection-title">Selection: @Number(Model.SelectedCount) products</h2>
+      <a class="p-link" href="@Model.ListAddress()">Change selection</a>
+    </div>
+    @if (selection.IsFilter)
+    {
+      <p>All products matching the filter: <b>@Model.FilterText()</b>.</p>
+      <p class="p-hint">Inactive and draft products are included. The set is counted again at preview and at apply; if it changes in between, nothing is applied and the current preview is shown.</p>
+    }
+    else
+    {
+      <p>Checked products: @string.Join(", ", Model.SelectedNames)@(Model.SelectedCount > Model.SelectedNames.Count ? $" and {Number(Model.SelectedCount - Model.SelectedNames.Count)} more" : "").</p>
+      @if (selection.Ids.Count > Model.SelectedCount)
+      {
+        <p class="p-hint">@Number(selection.Ids.Count - Model.SelectedCount) checked products no longer exist; the operation applies to the rest.</p>
+      }
+    }
+  }
+</section>
+
+@if (selection.Var)
+{
+<form method="get" action="/admin/bulk" class="p-card p-form p-bulk-form" aria-labelledby="operation-title">
+  @foreach (var (k, v) in selection.Parameters())
+  {
+    <input type="hidden" name="@k" value="@v">
+  }
+  <h2 id="operation-title">Operation</h2>
+  <fieldset class="p-bulk-types">
+    <legend class="p-sr">Operation type</legend>
+    @foreach (var (value, label) in BulkOperation.Types)
+    {
+      <label class="p-bulk-type"><input type="radio" name="Operation.Type" value="@value" checked="@(i.Type == value)"> @label</label>
+    }
+  </fieldset>
+
+  <fieldset class="p-bulk-field" data-type="price">
+    <legend>Price increase / decrease</legend>
+    <div class="p-bulk-options" role="group" aria-label="Direction">
+      <label><input type="radio" name="Operation.Direction" value="increase" checked="@(i.Direction != "decrease")"> Increase</label>
+      <label><input type="radio" name="Operation.Direction" value="decrease" checked="@(i.Direction == "decrease")"> Decrease</label>
+    </div>
+    <div class="p-bulk-options" role="group" aria-label="Unit">
+      <label><input type="radio" name="Operation.Unit" value="percent" checked="@(i.Unit != "amount")"> Percent</label>
+      <label><input type="radio" name="Operation.Unit" value="amount" checked="@(i.Unit == "amount")"> Amount (TRY, VAT included)</label>
+    </div>
+    <div class="p-field">
+      <label for="operation-value">Value</label>
+      <input id="operation-value" class="p-input p-bulk-short" name="Operation.Value" value="@i.Value" inputmode="decimal" autocomplete="off"
+             help="For percent, for example 5 or 7,5; for amount, for example 250 or 1.250,00. Applied separately to each variant's VAT-included price and rounded to the cent."
+             empty="No preview; a value is required." />
+    </div>
+    <label class="p-bulk-box"><input type="checkbox" class="p-check" name="Operation.FullLira" value="true" checked="@i.FullLira"> Round the result to a whole lira (1.049,50 becomes 1.050)</label>
+    <p class="p-hint">Inactive variants are updated too, so they do not come back with the old price. Variants with price 0 (quote only) are unchanged. If any variant price would fall to 0 or below, the operation is not performed.</p>
+  </fieldset>
+
+  <fieldset class="p-bulk-field" data-type="stock">
+    <legend>Stock status and lead time</legend>
+    <div class="p-row">
+      <div class="p-field">
+        <label for="operation-stock">Stock status</label>
+        <select id="operation-stock" class="p-select" name="Operation.StockStatus" help="Written to all variants of the products." empty="Stock status is unchanged.">
+          <option value="">Leave unchanged</option>
+          @foreach (var d in Enum.GetValues<StockStatus>())
+          {
+            <option value="@d" selected="@(i.StockStatus == d.ToString())">@ProductListModel.StockLabel(d)</option>
+          }
+        </select>
+      </div>
+      <div class="p-field">
+        <label for="operation-deadline">Lead time</label>
+        <select id="operation-deadline" class="p-select" name="Operation.Deadline">
+          <option value="">Leave unchanged</option>
+          <option value="assign" selected="@(i.Deadline == "assign")">Set number of days</option>
+          <option value="empty" selected="@(i.Deadline == "empty")">Clear (no lead time)</option>
+        </select>
+      </div>
+    </div>
+    <div class="p-field">
+      <label for="operation-day">Lead time (days)</label>
+      <input id="operation-day" class="p-input p-bulk-short" name="Operation.DeadlineDay" value="@i.DeadlineDay" inputmode="numeric" autocomplete="off"
+             help="Used when \"Set number of days\" is chosen; 0 to 3650." empty="No preview when \"Set number of days\" is chosen without a value." />
+    </div>
+  </fieldset>
+
+  <fieldset class="p-bulk-field" data-type="category">
+    <legend>Category</legend>
+    <div class="p-bulk-options" role="group" aria-label="Category operation">
+      <label><input type="radio" name="Operation.CategoryOperation" value="add" checked="@(i.CategoryOperation is null or "add")"> Add to category</label>
+      <label><input type="radio" name="Operation.CategoryOperation" value="remove" checked="@(i.CategoryOperation == "remove")"> Remove from category</label>
+      <label><input type="radio" name="Operation.CategoryOperation" value="primary" checked="@(i.CategoryOperation == "primary")"> Make primary</label>
+    </div>
+    <div class="p-field">
+      <label for="operation-category">Category</label>
+      <select id="operation-category" class="p-select" name="Operation.CategoryId"
+              help="Add and remove do not touch the primary category; a product whose primary category is this one is skipped on remove. \"Make primary\" also adds the category if the product does not have it."
+              empty="No preview; choose a category.">
+        <option value="">Choose</option>
+        @foreach (var k in Model.Categories)
+        {
+          <option value="@k.Id" selected="@(i.CategoryId == k.Id)">@k.Label@(k.Active ? "" : " (inactive)")</option>
+        }
+      </select>
+    </div>
+  </fieldset>
+
+  <fieldset class="p-bulk-field" data-type="publish-take">
+    <legend>Publish</legend>
+    <p class="p-hint">Every product goes through the publication check (name, active primary category, at least 1 image, active variant and price, VAT). Products that fail are skipped and listed with the reason in the preview. A redirect written while the product was inactive is closed automatically.</p>
+  </fieldset>
+
+  <fieldset class="p-bulk-field" data-type="inactive-take">
+    <legend>Unpublish: where should the addresses redirect?</legend>
+    <div class="p-bulk-options p-bulk-options--alt" role="group" aria-label="Redirect target">
+      <label><input type="radio" name="Operation.Target" value="primary" checked="@(i.Target is null or "primary")"> Each product's primary category (all products if the category is inactive)</label>
+      <label><input type="radio" name="Operation.Target" value="products" checked="@(i.Target == "products")"> All products (/products)</label>
+      <label><input type="radio" name="Operation.Target" value="address" checked="@(i.Target == "address")"> Another address on the site</label>
+    </div>
+    <div class="p-field">
+      <label for="operation-address">Address</label>
+      <input id="operation-address" class="p-input" name="Operation.TargetAddress" value="@i.TargetAddress" autocomplete="off" placeholder="/products/desks"
+             help="Used when \"Another address on the site\" is chosen; must start with \"/\"." empty="No preview with this option." />
+    </div>
+    <p class="p-hint">The product address redirects to the chosen place with a 301; when the product is published again the redirect is closed automatically.</p>
+  </fieldset>
+
+  <fieldset class="p-bulk-field" data-type="sales-type">
+    <legend>Sales type</legend>
+    <div class="p-field">
+      <label for="operation-sales">New sales type</label>
+      <select id="operation-sales" class="p-select" name="Operation.SalesType" help="A published product with an active variant priced 0 is not switched to \"For sale\"; it is skipped.">
+        <option value="">Choose</option>
+        @foreach (var s in Enum.GetValues<SalesType>())
+        {
+          <option value="@s" selected="@(i.SalesType == s.ToString())">@BulkOperation.SalesLabel(s)</option>
+        }
+      </select>
+    </div>
+  </fieldset>
+
+  <fieldset class="p-bulk-field" data-type="shipping-class">
+    <legend>Shipping class</legend>
+    <div class="p-field">
+      <label for="operation-shipping">New shipping class</label>
+      <select id="operation-shipping" class="p-select" name="Operation.ShippingClass">
+        <option value="">Choose</option>
+        @foreach (var k in Enum.GetValues<ShippingClass>())
+        {
+          <option value="@k" selected="@(i.ShippingClass == k.ToString())">@BulkOperation.ShippingLabel(k)</option>
+        }
+      </select>
+    </div>
+  </fieldset>
+
+  <fieldset class="p-bulk-field" data-type="swatch">
+    <legend>Bind swatch group</legend>
+    <div class="p-field">
+      <label for="operation-group">Swatch group</label>
+      <select id="operation-group" class="p-select" name="Operation.ColorGroupId"
+              help="Active colors of the group that the product does not have are added as color options (price difference 0, not default). Existing options are untouched."
+              empty="No preview; choose a group.">
+        <option value="">Choose</option>
+        @foreach (var g in Model.ColorGroups)
+        {
+          <option value="@g.Id" selected="@(i.ColorGroupId == g.Id)">@g.Name · @g.ColorCount active colors@(g.Active ? "" : " (inactive)")</option>
+        }
+      </select>
+    </div>
+    <label class="p-bulk-box"><input type="checkbox" class="p-check" name="Operation.Required" value="true" checked="@i.Required"> Color selection required</label>
+    <p class="p-hint">If the group is already bound to a product, added colors take that group's required setting.</p>
+  </fieldset>
+
+  <div class="p-bulk-buttons">
+    <button class="p-btn p-btn--teal" type="submit">Preview</button>
+    <span class="p-hint">Preview changes nothing.</span>
+  </div>
+</form>
+}
+
+@if (plan is not null)
+{
+<section class="p-card p-bulk-preview" aria-labelledby="preview-title">
+  <div class="p-card__h">
+    <h2 id="preview-title">Preview: @plan.Summary</h2>
+  </div>
+  <div class="p-bulk-effect">
+    <div class="p-stat"><span class="p-mono">Products to change</span><b>@Number(plan.AffectedProduct)</b><small>selected @Number(plan.SelectedProduct)</small></div>
+    @if (plan.AffectedVariant > 0)
+    {
+      <div class="p-stat"><span class="p-mono">Variants to change</span><b>@Number(plan.AffectedVariant)</b><small>@Number(plan.Rows.Count) changes</small></div>
+    }
+    @if (plan.AverageChange is decimal ort)
+    {
+      <div class="p-stat"><span class="p-mono">Average change</span><b>@Percent(ort)</b><small>largest @("%" + (plan.MaxRatio ?? 0).ToString("0.0", tr))</small></div>
+    }
+    <div class="p-stat"><span class="p-mono">Unchanged / skipped</span><b>@Number(plan.UnchangedProduct) / @Number(plan.Skipped.Count)</b><small>already in requested state / skipped by rule</small></div>
+  </div>
+
+  @foreach (var not in plan.Notes)
+  {
+    <p class="p-hint">@not</p>
+  }
+
+  @if (plan.Empty)
+  {
+    <p class="p-alert">Nothing to apply: the selected products are already in the requested state@(plan.Skipped.Count > 0 ? " or were skipped by rule" : "").</p>
+  }
+  else
+  {
+    @if (plan.Largest.Count > 0)
+    {
+      <h3 class="p-bulk-h3">@plan.Largest.Count largest changes</h3>
+      <table class="p-table p-table--frequent">
+        <thead><tr><th>Product</th><th>Variant</th><th class="p-num">Old</th><th class="p-num">New</th><th class="p-num">Difference</th></tr></thead>
+        <tbody>
+        @foreach (var s in plan.Largest)
+        {
+          <tr><td data-label="Product">@s.Product</td><td data-label="Variant">@s.Record</td><td class="p-num" data-label="Old">@s.Old</td><td class="p-num" data-label="New"><b>@s.New</b></td><td class="p-num" data-label="Difference">@Difference(s)</td></tr>
+        }
+        </tbody>
+      </table>
+    }
+
+    <h3 class="p-bulk-h3">@(plan.Rows.Count > BulkOperation.PreviewRow ? $"First {BulkOperation.PreviewRow} rows ({Number(plan.Rows.Count)} changes in total)" : $"Changes ({Number(plan.Rows.Count)})")</h3>
+    <table class="p-table p-table--frequent p-bulk-rows">
+      <thead><tr><th>Product</th><th>Record</th><th>Field</th><th>Old</th><th>New</th><th class="p-num">Difference</th></tr></thead>
+      <tbody>
+      @foreach (var s in plan.Rows.Take(BulkOperation.PreviewRow))
+      {
+        <tr data-product="@s.ProductId">
+          <td data-label="Product">@s.Product</td>
+          <td data-label="Record">@(s.Record ?? "—")</td>
+          <td data-label="Field">@s.Field</td>
+          <td data-label="Old"><span class="p-old">@s.Old</span></td>
+          <td data-label="New"><span class="p-diff-new" data-new>@s.New</span></td>
+          <td class="p-num" data-label="Difference">@Difference(s)</td>
+        </tr>
+      }
+      </tbody>
+    </table>
+  }
+
+  @if (plan.Skipped.Count > 0)
+  {
+    <details class="p-bulk-skipped" open="@(plan.Skipped.Count <= 20)">
+      <summary>Skipped by rule: @Number(plan.Skipped.Count) products (nothing changes)</summary>
+      <table class="p-table p-table--frequent">
+        <thead><tr><th>Product</th><th>Reason</th></tr></thead>
+        <tbody>
+        @foreach (var a in plan.Skipped.Take(200))
+        {
+          <tr><td data-label="Product"><a class="p-link" href="@ProductTabs.Address(a.ProductId, ProductTab.Basic)">@a.Product</a></td><td data-label="Reason">@a.Reason</td></tr>
+        }
+        </tbody>
+      </table>
+      @if (plan.Skipped.Count > 200)
+      {
+        <p class="p-hint">Showing the first 200 products.</p>
+      }
+    </details>
+  }
+
+  @if (plan.LowPrices.Count > 0)
+  {
+    <div class="p-alert p-alert--bad p-bulk-warning" role="alert">
+      <p><b>Low price warning.</b> These variants would end up below half the median price of the product's other active variants:</p>
+      <ul>
+      @foreach (var d in plan.LowPrices.Take(20))
+      {
+        <li>@d</li>
+      }
+      </ul>
+      @if (plan.LowPrices.Count > 20)
+      {
+        <p>... and @Number(plan.LowPrices.Count - 20) more warnings.</p>
+      }
+    </div>
+  }
+
+  @if (!plan.Empty)
+  {
+    var summary = $"{Number(plan.AffectedProduct)} products" + (plan.AffectedVariant > 0 ? $", {Number(plan.AffectedVariant)} variants" : "") +
+               (plan.AverageChange is decimal o ? $"; average change {Percent(o)}" : "") +
+               ". Applied in one transaction and cannot be undone.";
+    @* Tag helper disabled (!form) so data-confirmation-write is emitted only for large operations (Razor would otherwise
+       emit the empty data-* attribute); the token is added manually. *@
+    <!form method="post" action="@Model.ApplyAddress()" class="p-bulk-apply"
+          data-confirmation data-confirmation-title="Apply this bulk operation?" data-confirmation-summary="@summary"
+          @(plan.ConfirmationMustBeTyped ? Html.Raw($"data-confirmation-write=\"{BulkOperation.ConfirmationText}\"") : null)>
+      @Html.AntiForgeryToken()
+      <input type="hidden" name="Fingerprint" value="@plan.Fingerprint">
+      @if (plan.LowPrices.Count > 0)
+      {
+        <label class="p-bulk-box"><input type="checkbox" class="p-check" name="LowPriceConfirmation" value="true"> I confirm the low prices</label>
+      }
+      @if (plan.ConfirmationMustBeTyped)
+      {
+        <p class="p-hint">Large operation (the change exceeds @BulkOperation.ConfirmationPercentLimit.ToString("0", tr)% or @Number(BulkOperation.ConfirmationProductLimit) products): you will be asked to type <b>@BulkOperation.ConfirmationText</b> to apply.</p>
+        <noscript>
+          <div class="p-field">
+            <label for="confirmation-write">Type @BulkOperation.ConfirmationText to confirm</label>
+            <input id="confirmation-write" class="p-input p-bulk-short" name="Confirmation" autocomplete="off">
+          </div>
+        </noscript>
+      }
+      <div class="p-bulk-buttons">
+        <button class="p-btn p-btn--teal" type="submit">Apply</button>
+        <span class="p-hint">Exactly what the preview shows is written; if the data changes in between, nothing is written.</span>
+      </div>
+    </!form>
+  }
+</section>
+}

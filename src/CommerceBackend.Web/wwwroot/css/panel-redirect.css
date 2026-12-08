@@ -1,0 +1,16 @@
+/* Commerce panel: Redirects. */
+.p-path{font-family:'Roboto Mono',monospace;font-size:12.5px;word-break:break-all}
+.p-table tr.is-inactive td{opacity:.62}
+.p-direction-search{display:flex;gap:8px;margin-bottom:12px;max-width:520px}
+.p-direction-search .p-input{flex:1}
+.p-direction-edit{margin-top:8px}
+.p-direction-edit[open]{padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--white)}
+.p-direction-edit form + form{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
+.p-csv-mod{border:1px solid var(--line);border-radius:12px;padding:10px 14px;display:grid;gap:8px}
+.p-csv-mod legend{font-weight:600;font-size:13px;padding:0 6px}
+/* CSV header row (old_path,new_path,code,...) must not break at commas; on a phone it would overflow the page (390 px). */
+.p-csv-mod .p-roles{min-width:0}
+.p-hint code{overflow-wrap:anywhere;word-break:break-word}
+.p-csv-issue{padding-left:18px;font-size:13px;color:var(--soft);display:grid;gap:3px;max-height:260px;overflow:auto}
+.p-stat-row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.p-alt-title{font-size:14px;font-weight:600;margin:16px 0 6px}

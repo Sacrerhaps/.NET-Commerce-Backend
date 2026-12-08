@@ -1,0 +1,92 @@
+@page "/admin/users"
+@model CommerceBackend.Web.Pages.Admin.UsersModel
+@using CommerceBackend.Web.Shared
+@using CommerceBackend.Web.Data
+@{
+    ViewData["Title"] = "Users and roles"; ViewData["Kicker"] = "Site"; ViewData["Menu"] = "user";
+    ViewData["Sub"] = "Panel staff. A new person gets a single-use password setup link and sets the password themselves. Accounts are never deleted, only deactivated.";
+    var tr = System.Globalization.CultureInfo.InvariantCulture;
+}
+@if ((Model.Info ?? Model.Message) is string info)
+{
+  <p class="p-alert p-alert--ok">@info</p>
+}
+@if (Model.Error is not null)
+{
+  <p class="p-alert p-alert--bad" role="alert">@Model.Error</p>
+}
+@if (Model.Connection is not null)
+{
+  <div class="p-card p-linkbox">
+    <div class="p-card__h"><h2>Password setup link · @Model.ConnectionWhom</h2><span class="p-tag p-tag--warn">@Model.ValidityClock hours · single use</span></div>
+    <input class="p-input p-linkbox__in" readonly value="@Model.Connection" aria-label="Password setup link" onclick="this.select()">
+    <p class="p-hint">The link is being emailed to the person. If the email does not arrive, pass this link on through a safe channel. It is not shown again after you leave this page; if needed, generate a new one and the old one stops working.</p>
+  </div>
+}
+<div class="p-card p-new">
+  <div class="p-card__h"><h2>New staff</h2></div>
+  <form method="post" asp-page-handler="Add" class="p-new__form" novalidate>
+    <div class="p-field"><label for="new-name">Full name</label><input id="new-name" class="p-input" name="New.NameSurname" value="@Model.New.NameSurname" maxlength="128" required></div>
+    <div class="p-field"><label for="new-email">Email</label><input id="new-email" class="p-input" type="email" name="New.Email" value="@Model.New.Email" maxlength="256" required></div>
+    <div class="p-field">
+      <label>AppRoles</label>
+      <div class="p-roles p-roles--box">
+        @foreach (var r in AppRoles.All)
+        {
+          <label><input type="checkbox" class="p-check" name="New.AppRoles" value="@r" checked="@Model.New.AppRoles.Contains(r)"> @AppRoles.Label(r)</label>
+        }
+      </div>
+    </div>
+    <button class="p-btn p-btn--teal" type="submit">Add and generate link</button>
+  </form>
+  <p class="p-hint">Content editor: products, categories, swatches, media, bulk operations, CSV and page content. Sales: incoming requests. Admin: everything, including users. Staff without a role see only the overview.</p>
+</div>
+<div class="p-card" style="padding:6px 10px">
+  <table class="p-table">
+    <thead><tr><th>Person</th><th>Roles</th><th>Status</th><th>Last login</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var s in Model.List)
+    {
+      <tr>
+        <td data-label="Person"><b>@s.NameSurname</b>@if (s.Ben) {<span class="p-tag" style="margin-left:6px">You</span>}<div class="p-time">@s.Email</div></td>
+        <td data-label="Roles">
+          <form method="post" asp-page-handler="Roles" asp-route-id="@s.Id" class="p-roles">
+            @foreach (var r in AppRoles.All)
+            {
+              <label><input type="checkbox" class="p-check" name="roles" value="@r" checked="@s.AppRoles.Contains(r)"> @AppRoles.Label(r)</label>
+            }
+            <button class="p-btn p-btn--ghost p-btn--sm" type="submit">Save</button>
+          </form>
+        </td>
+        <td data-label="Status">
+          @if (!s.Active) {<span class="p-tag p-tag--bad">Inactive</span>}
+          else if (s.Locked) {<span class="p-tag p-tag--warn">Locked until @Clock.TurkeyClock(s.LockEnd!.Value.UtcDateTime).ToString("HH:mm", tr)</span>}
+          else if (!s.PasswordVar) {<span class="p-tag p-tag--teal">Waiting for password</span>}
+          else {<span class="p-tag p-tag--ok">Active</span>}
+        </td>
+        <td class="p-time" data-label="Last login">@(s.LastLogin is { } t ? Clock.TurkeyClock(t).ToString("d MMM yyyy HH:mm", tr) : "—")</td>
+        <td class="p-num">
+          <div class="p-acts">
+            @if (s.Locked)
+            {
+              <form method="post" asp-page-handler="LockOpen" asp-route-id="@s.Id"><button class="p-btn p-btn--ghost p-btn--sm" type="submit">Unlock</button></form>
+            }
+            @if (s.Active)
+            {
+              <form method="post" asp-page-handler="Connection" asp-route-id="@s.Id"><button class="p-btn p-btn--ghost p-btn--sm" type="submit">New link</button></form>
+              @if (!s.Ben)
+              {
+                <form method="post" asp-page-handler="Inactive" asp-route-id="@s.Id"><button class="p-btn p-btn--ghost p-btn--sm" type="submit">Deactivate</button></form>
+              }
+            }
+            else
+            {
+              <form method="post" asp-page-handler="Active" asp-route-id="@s.Id"><button class="p-btn p-btn--ghost p-btn--sm" type="submit">Activate</button></form>
+            }
+          </div>
+        </td>
+      </tr>
+    }
+    </tbody>
+  </table>
+</div>

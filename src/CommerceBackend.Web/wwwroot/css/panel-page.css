@@ -1,0 +1,97 @@
+/* Commerce panel: page list, editor and preview. Uses the variables of the panel theme (panel.css). */
+
+/* --- editor: section list on the left, form of the selected section on the right --- */
+.p-plain{display:grid;grid-template-columns:minmax(250px,320px) minmax(0,1fr);gap:18px;align-items:start}
+.p-plain__list{position:sticky;top:76px;max-height:calc(100dvh - 100px);overflow:auto}
+.p-section-list{margin-bottom:12px}
+.p-section{flex-wrap:wrap;gap:6px 8px}
+.p-section.is-selected{border-color:var(--teal);box-shadow:0 0 0 3px color-mix(in srgb,var(--teal) 14%,transparent)}
+.p-section.is-hidden .p-section__select{opacity:.55}
+.p-section.is-hidden .p-section__select b::after{content:" (hidden)";font-weight:400;color:var(--soft)}
+.p-section__select{flex:1 1 120px;min-width:0;text-align:left;border:0;background:none;color:inherit;font:inherit;cursor:pointer;padding:4px 6px;border-radius:10px}
+span.p-section__select{cursor:default}
+.p-section__select b{display:block;font-weight:600}
+.p-section__select small{display:block;color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.p-section__select:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+.p-section__tool{flex:1 0 100%;display:flex;gap:6px;flex-wrap:wrap;padding-left:36px}
+.p-section.is-unrecognized{border-style:dashed}
+.p-section-add label{display:block;font-weight:600;font-size:13px;margin-bottom:6px}
+.p-section-add__row{display:flex;gap:8px}
+.p-section-add__row .p-select{flex:1;min-width:0}
+.p-plain__form{min-width:0}
+.p-plain.is-js .p-section-form:not(.is-open){display:none}
+.p-section-form{display:grid;gap:16px}
+.p-section-form + .p-section-form{margin-top:24px;padding-top:24px;border-top:1px solid var(--line)}
+.p-plain.is-js .p-section-form + .p-section-form{margin-top:0;padding-top:0;border-top:0}
+.p-label{display:block;font-weight:600;font-size:13px;margin-bottom:6px}
+.p-view{border:1px solid var(--line);border-radius:14px;padding:10px 14px;background:var(--white)}
+.p-view summary{cursor:pointer}
+.p-view .p-row{margin-top:12px}
+
+/* --- list fields (slide, logo, question…) --- */
+.p-rows{border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;gap:10px;background:var(--white)}
+.p-rows legend{font-weight:600;font-size:13px;padding:0 6px}
+.p-row{align-items:flex-start;background:var(--card)}
+.p-row__fields{flex:1;min-width:0;display:grid;gap:12px}
+.p-row .p-sort__buttons{margin-left:0;flex-direction:column}
+.p-selection-list__name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.p-selection-list .p-roles{flex:1}
+
+/* --- image field --- */
+.p-image-field{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.p-image-field__preview{width:120px;aspect-ratio:4/3;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:var(--beige)}
+.p-image-field__check{flex:1 1 220px;min-width:0;display:grid;gap:8px}
+.p-image-field__check .p-acts{justify-content:flex-start}
+.p-document-field{display:grid;gap:8px}
+.p-document-field .p-acts{justify-content:flex-start}
+.p-document-field .p-document-field__select{cursor:pointer;position:relative;margin:0}
+.p-document-field__select:focus-within{outline:2px solid currentColor;outline-offset:2px}
+.p-document-field__select[aria-disabled=true]{opacity:.55;cursor:default}
+.p-document-field__status.is-error{color:var(--bad)}
+
+/* --- action bar --- */
+.p-page-action{align-items:center;flex-wrap:wrap;padding-right:132px} /* right altta fixedValue Guide button forLoop place */
+.p-page-action__not{flex:1 1 260px;min-width:0}
+.p-page-action__not .p-input{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.25);color:var(--white)}
+.p-page-action__not .p-input::placeholder{color:rgba(255,255,255,.55)}
+.p-page-action .p-acts{align-items:center}
+.p-page-action__dirty{color:#f0c36a}
+.p-page-action .p-btn--ghost{color:var(--white);border-color:rgba(255,255,255,.3)}
+
+/* --- picker window --- */
+.p-dialog--picker{width:min(720px,calc(100vw - 32px))}
+.p-dialog--picker .p-media-select__search{display:flex;gap:8px;margin:10px 0 8px}
+.p-dialog--picker .p-media-select__search .p-input{flex:1}
+.p-media-select__list{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:8px}
+.p-media-select__item{display:flex;flex-direction:column;gap:4px;width:100%;border:1px solid var(--line);border-radius:12px;background:var(--white);padding:4px;cursor:pointer;font:inherit;color:inherit;text-align:left}
+.p-media-select__item:hover,.p-media-select__item:focus-visible{border-color:var(--teal);outline:none}
+.p-media-select__item img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:9px;background:var(--beige)}
+.p-media-select__item span{font-size:11.5px;color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.p-dialog--picker .p-picker__product{font-size:13.5px;color:var(--ink);white-space:normal;padding:6px}
+.p-dialog--picker:has(.p-picker__product) .p-media-select__list{grid-template-columns:1fr}
+
+/* --- page list: newValue page --- */
+.p-new .p-form{margin-top:10px}
+
+/* --- preview --- */
+.p-preview__parent{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:6px}
+.p-preview__version{display:flex;gap:8px;align-items:center;flex:1 1 280px;min-width:0}
+.p-preview__version .p-select{flex:1;min-width:0}
+.p-preview__version label{font-weight:600;font-size:13px;white-space:nowrap}
+.p-preview__stage{margin-top:12px;border:1px solid var(--line);border-radius:14px;background:var(--beige-2);padding:12px;overflow:auto;display:flex;justify-content:center}
+.p-preview__frame{width:100%;max-width:100%;height:min(78dvh,900px);border:0;border-radius:10px;background:#fff;transition:width .25s var(--ease)}
+.p-btn[aria-pressed="true"]{background:var(--ink);color:var(--white);border-color:var(--ink)}
+
+@media(max-width:1000px){
+  .p-plain{grid-template-columns:1fr}
+  .p-plain__list{position:static;max-height:none}
+  /* keep the list from growing in a single column: tool buttons and arrow buttons on the same line */
+  .p-section__tool{flex:1 1 auto}
+  .p-section .p-sort__buttons{margin-left:auto}
+}
+@media(max-width:820px){
+  .p-section__tool{padding-left:0}
+  .p-page-action{position:static;padding-right:18px}
+  .p-page-action .p-acts{width:100%;justify-content:flex-end}
+  .p-preview__frame{height:70dvh}
+}

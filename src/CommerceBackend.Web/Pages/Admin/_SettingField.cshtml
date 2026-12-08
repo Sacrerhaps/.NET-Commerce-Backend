@@ -1,0 +1,34 @@
+@model SettingsModel.Field
+@* One setting field: the input by type, the help text and the "if left empty" note come from the schema (SettingSchema). *@
+@{
+    var t = Model.Definition;
+    var id = "setting-" + t.Key;
+    var name = $"Form.Value[{t.Key}]";
+    var type = t.Tip switch { SettingType.Email => "email", SettingType.Phone => "phone", _ => "text" };
+}
+<div class="p-field">
+  <label for="@id">@t.Label@if (t.Required){<span aria-hidden="true"> *</span>}</label>
+  @switch (t.Tip)
+  {
+      case SettingType.LongText:
+          <textarea class="p-input p-area" id="@id" name="@name" rows="@(t.Limit > 400 ? 5 : 3)" maxlength="@t.Limit" help="@t.Help" empty="@t.Empty">@Model.Value</textarea>
+          break;
+      case SettingType.YesNo:
+          <select class="p-input p-select" id="@id" name="@name" help="@t.Help" empty="@t.Empty">
+            <option value="" selected="@(Model.Value.Length == 0)">Not selected</option>
+            <option value="true" selected="@(Model.Value == "true")">Yes</option>
+            <option value="false" selected="@(Model.Value == "false")">No</option>
+          </select>
+          break;
+      default:
+          <input class="p-input" type="@type" id="@id" name="@name" value="@Model.Value" maxlength="@t.Limit" autocomplete="off"
+                 spellcheck="@(t.Tip is SettingType.Text or SettingType.LongText ? "true" : "false")"
+                 inputmode="@(t.Tip is SettingType.Amount or SettingType.Number ? "decimal" : null)" help="@t.Help" empty="@t.Empty" />
+          break;
+  }
+  <input type="hidden" name="Form.Versions[@t.Key]" value="@Model.Version">
+  @if (Model.Error is not null)
+  {
+    <p class="p-alert p-alert--bad" role="alert">@Model.Error</p>
+  }
+</div>

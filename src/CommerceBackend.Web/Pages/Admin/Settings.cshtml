@@ -1,0 +1,79 @@
+@page "/admin/settings"
+@model SettingsModel
+@using CommerceBackend.Web.Infrastructure
+@{
+    ViewData["Title"] = "Settings"; ViewData["Kicker"] = "Site"; ViewData["Menu"] = "settings";
+    ViewData["Sub"] = "Change phone, address, social media, shipping and sharing texts in one place; every place that uses them (contact lines and social icons in the footer, legal texts, the structured data for search engines) shows the same values. A save shows on the site immediately.";
+}
+<script src="~/js/panel-confirmation-button.js" asp-append-version="true" defer></script>
+<div class="p-chips" role="navigation" aria-label="Setting groups">
+  @foreach (var k in Model.Cards)
+  {
+    <a class="p-chip" href="#g-@k.Group.Key">@k.Group.Label</a>
+  }
+</div>
+
+@foreach (var k in Model.Cards)
+{
+  <section class="p-card" id="g-@k.Group.Key" aria-labelledby="g-@k.Group.Key-title">
+    <div class="p-card__h">
+      <h2 id="g-@k.Group.Key-title">@k.Group.Label</h2>
+      @if (k.Group.Role == PanelPermission.Admin)
+      {
+        <span class="p-tag p-tag--warn">Only Admin</span>
+      }
+    </div>
+    <p class="p-hint">@k.Group.Description</p>
+    @{ var payment = k.Group.Key == "payment"; }
+    @* Payment group has a confirmation dialog: if the IBAN changes, an e-mail goes to all admins. *@
+    <form method="post" asp-page-handler="Save" class="p-form" novalidate>
+      <input type="hidden" name="Form.Group" value="@k.Group.Key">
+      @foreach (var a in k.Fields)
+      {
+        @if (a.Definition.Key == "ShareImage" && !string.IsNullOrEmpty(a.Value))
+        {
+          <img class="p-setting__preview" src="@a.Value" alt="Share image preview" loading="lazy">
+        }
+        <partial name="_SettingField" model="a" />
+      }
+      @if (k.Group.Key == "notification" && Model.Email is { } ep)
+      {
+        <div class="p-field">
+          <span class="p-mono">E-mail sending</span>
+          <p>
+            @if (ep.Status.Defined)
+            {
+              <span class="p-tag p-tag--ok">Defined</span>
+              <span class="p-tag @(ep.Status.Method == EmailSendingStatus.Folder ? "p-tag--warn" : "p-tag--teal")">@ep.Status.Method</span>
+            }
+            else
+            {
+              <span class="p-tag p-tag--bad">Not defined</span>
+              @if (ep.Status.Justification is { } justification)
+              {
+                <p class="p-hint">@justification</p>
+              }
+            }
+            <span class="p-tag@(ep.Pending > 0 ? " p-tag--warn" : "")">Pending in queue: @ep.Pending</span>
+            <span class="p-tag@(ep.Unsendable > 0 ? " p-tag--bad" : "")">Unsendable: @ep.Unsendable</span>
+          </p>
+          <p class="p-hint">The mail server details are not kept in the panel or the database; they are read from environment variables on the server (Email__Smtp__Server, Email__Smtp__User, Email__Smtp__Password, Email__Sender). While not defined, e-mails wait in the queue and incoming requests stay on the Incoming requests page. To change them, tell the person who deploys the site.</p>
+        </div>
+      }
+      @if (payment)
+      {
+        <div><button class="p-btn p-btn--teal" type="submit" data-confirmation-needed data-back-irreversible
+                     data-confirmation-title-text="Save the payment details?"
+                     data-confirmation-summary-text="If the IBAN changes, an e-mail goes to all admins and this change cannot be undone.">Save @k.Group.Label</button></div>
+      }
+      else
+      {
+        <div><button class="p-btn p-btn--teal" type="submit">Save @k.Group.Label</button></div>
+      }
+    </form>
+    @if (k.Group.Key == "seo" && Model.SharePicker is { } picker)
+    {
+      <partial name="_MediaPicker" model="picker" />
+    }
+  </section>
+}

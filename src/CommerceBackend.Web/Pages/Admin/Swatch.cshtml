@@ -1,0 +1,230 @@
+@page "/admin/swatch"
+@model SwatchModel
+@{
+    ViewData["Title"] = "Swatch colors"; ViewData["Kicker"] = "Catalog"; ViewData["Menu"] = "swatch";
+    ViewData["Sub"] = "Swatch groups and colors: name, swatch code, hex or sample image, order. Shows how many products use each color. Groups and colors are never deleted, only deactivated; an inactive color cannot be chosen on the storefront.";
+    var sg = Model.SelectedGroup;
+    var sr = Model.SelectedColor;
+}
+<link rel="stylesheet" href="~/css/panel-category.css" asp-append-version="true">
+
+@if (sr is not null)
+{
+  <div class="p-card p-swatch__layout" id="edit">
+    <div class="p-card__h">
+      <h2><span class="p-color@(SwatchModel.Style(sr.ImagePath, sr.Code) is null ? " p-color--empty" : "")" style="@SwatchModel.Style(sr.ImagePath, sr.Code)"></span> @sr.Name <small class="p-hint">· @Model.SelectedColorGroup</small></h2>
+      <a class="p-link" href="/admin/swatch">Close</a>
+    </div>
+    <form method="post" asp-page-handler="ColorSave" asp-route-color="@sr.Id" class="p-form" novalidate>
+      <input type="hidden" name="Version" value="@Model.FormVersion("color", sr.Version)">
+      <div class="p-row3">
+        <div class="p-field">
+          <label for="ColorForm_Name">Name</label>
+          <input class="p-input" asp-for="ColorForm.Name" maxlength="256" required help="Name of the color option on the storefront." empty="Not saved; a name is required.">
+        </div>
+        <div class="p-field">
+          <label for="ColorForm_SwatchCode">Swatch code</label>
+          <input class="p-input" asp-for="ColorForm.SwatchCode" maxlength="64" autocomplete="off" help="Manufacturer's color code (for example K-104); unique within the group." empty="A color without a code; the name is enough.">
+        </div>
+        <div class="p-field">
+          <label for="ColorForm_Code">Color (hex)</label>
+          <input class="p-input" asp-for="ColorForm.Code" maxlength="7" autocomplete="off" spellcheck="false" placeholder="#8B5A2B" help="Color of the dot for plain colors. For patterned fabric and wood, pick a sample image; if there is an image, it is shown instead." empty="Without a sample image the dot is shown empty.">
+        </div>
+      </div>
+      <div><button class="p-btn p-btn--teal" type="submit">Save</button></div>
+    </form>
+    <div class="p-field">
+      <span class="p-mono">Sample image</span>
+      @if (sr.ImagePath is not null)
+      {
+        <div class="p-kat__cover">
+          <img class="p-kat__cover-img" src="@sr.ImagePath" alt="">
+          <form method="post" asp-page-handler="Sample" asp-route-color="@sr.Id">
+            <input type="hidden" name="Version" value="@sr.Version">
+            <button class="p-btn p-btn--ghost p-btn--sm" type="submit">Remove sample</button>
+          </form>
+        </div>
+      }
+      else
+      {
+        <p class="p-hint">No sample image@(sr.Code is null ? "" : "; the storefront shows the hex color").</p>
+      }
+      <partial name="_MediaPicker" model="Model.SamplePicker" />
+    </div>
+    @if (sr.Active)
+    {
+      var summary = sr.ProductCount > 0
+          ? $"This color is an option on {sr.ProductCount} products. Once deactivated it cannot be chosen on the storefront; product color settings are kept and return when the color is activated."
+          : "This color is not used by any product.";
+      <form method="post" asp-page-handler="ColorInactive" asp-route-color="@sr.Id" data-confirmation data-confirmation-title="Deactivate &quot;@sr.Name&quot;?" data-confirmation-summary="@summary">
+        <input type="hidden" name="Version" value="@sr.Version">
+        <p class="p-hint">@summary</p>
+        <button class="p-btn p-btn--ghost p-btn--sm" type="submit">Deactivate</button>
+      </form>
+    }
+    else
+    {
+      <form method="post" asp-page-handler="ColorActive" asp-route-color="@sr.Id">
+        <input type="hidden" name="Version" value="@sr.Version">
+        <p class="p-hint">This color is inactive: it cannot be chosen on the storefront or linked to a product as a new option.</p>
+        <button class="p-btn p-btn--teal p-btn--sm" type="submit">Activate</button>
+      </form>
+    }
+  </div>
+}
+
+@if (sg is not null)
+{
+  <div class="p-card p-swatch__layout" id="edit-group">
+    <div class="p-card__h"><h2>@sg.Name · edit group</h2><a class="p-link" href="/admin/swatch">Close</a></div>
+    <form method="post" asp-page-handler="GroupSave" asp-route-group="@sg.Id" class="p-form" novalidate>
+      <input type="hidden" name="Version" value="@Model.FormVersion("group", sg.Version)">
+      <div class="p-field">
+        <label for="GroupForm_Name">Group name</label>
+        <input class="p-input" asp-for="GroupForm.Name" maxlength="256" required help="Title of the color options on the product page (for example Fabric A, Leather, Body finish)." empty="Not saved; a name is required.">
+      </div>
+      @if (sg.Colors.Count > 1)
+      {
+        <div class="p-field">
+          <span class="p-mono">Color order (the storefront uses this order)</span>
+          <ol class="p-sort" data-sort>
+            @foreach (var r in sg.Colors)
+            {
+              <li class="p-sort__item" data-sort-item data-sort-name="@r.Name">
+                <button type="button" class="p-sort__hold" data-sort-handle aria-label="Drag: @r.Name">⋮⋮</button>
+                <span class="p-color@(SwatchModel.Style(r.ImagePath, r.Code) is null ? " p-color--empty" : "")" style="@SwatchModel.Style(r.ImagePath, r.Code)"></span>
+                <span class="p-kat__name">@r.Name<small>@(r.SwatchCode ?? "")</small></span>
+                @if (!r.Active) {<span class="p-tag">Inactive</span>}
+                <input type="hidden" name="ColorOrder" value="@r.Id">
+                <span class="p-sort__buttons">
+                  <button type="button" data-sort-up aria-label="Move up: @r.Name">↑</button>
+                  <button type="button" data-sort-down aria-label="Move down: @r.Name">↓</button>
+                </span>
+              </li>
+            }
+          </ol>
+        </div>
+      }
+      <div><button class="p-btn p-btn--teal" type="submit">Save</button></div>
+    </form>
+    @if (sg.Active)
+    {
+      var summary = sg.ProductCount > 0
+          ? $"This group is used by {sg.ProductCount} products. Once deactivated its colors cannot be chosen on the storefront; product color settings are kept and return when the group is activated."
+          : "This group is not used by any product.";
+      <form method="post" asp-page-handler="GroupInactive" asp-route-group="@sg.Id" data-confirmation data-confirmation-title="Deactivate &quot;@sg.Name&quot;?" data-confirmation-summary="@summary">
+        <input type="hidden" name="Version" value="@sg.Version">
+        <p class="p-hint">@summary</p>
+        <button class="p-btn p-btn--ghost p-btn--sm" type="submit">Deactivate group</button>
+      </form>
+    }
+    else
+    {
+      <form method="post" asp-page-handler="GroupActive" asp-route-group="@sg.Id">
+        <input type="hidden" name="Version" value="@sg.Version">
+        <p class="p-hint">This group is inactive: its colors cannot be chosen on the storefront or linked to a product as new options.</p>
+        <button class="p-btn p-btn--teal p-btn--sm" type="submit">Activate group</button>
+      </form>
+    }
+  </div>
+}
+
+<div class="p-grid p-grid--2">
+  <div class="p-card">
+    <div class="p-card__h"><h2>New swatch group</h2></div>
+    <form method="post" asp-page-handler="GroupAdd" class="p-form" novalidate>
+      <div class="p-field">
+        <label for="NewGroup_Name">Group name</label>
+        <input class="p-input" asp-for="NewGroup.Name" maxlength="256" help="For example Fabric A, Leather, Body finish, Tabletop." empty="Not added; a name is required.">
+      </div>
+      <div><button class="p-btn" type="submit">Add group</button></div>
+    </form>
+  </div>
+  @if (Model.Groups.Count > 1)
+  {
+    <div class="p-card">
+      <div class="p-card__h"><h2>Group order</h2></div>
+      <form method="post" asp-page-handler="GroupOrder" class="p-form">
+        <input type="hidden" name="Version" value="@Model.GroupOrderVersion">
+        <ol class="p-sort" data-sort>
+          @foreach (var g in Model.Groups)
+          {
+            <li class="p-sort__item" data-sort-item data-sort-name="@g.Name">
+              <button type="button" class="p-sort__hold" data-sort-handle aria-label="Drag: @g.Name">⋮⋮</button>
+              <span class="p-kat__name">@g.Name</span>
+              @if (!g.Active) {<span class="p-tag">Inactive</span>}
+              <input type="hidden" name="GroupOrder" value="@g.Id">
+              <span class="p-sort__buttons">
+                <button type="button" data-sort-up aria-label="Move up: @g.Name">↑</button>
+                <button type="button" data-sort-down aria-label="Move down: @g.Name">↓</button>
+              </span>
+            </li>
+          }
+        </ol>
+        <div><button class="p-btn p-btn--teal" type="submit">Save order</button></div>
+      </form>
+    </div>
+  }
+</div>
+
+@if (Model.Groups.Count == 0)
+{
+  <div class="p-card" style="margin-top:18px"><p class="p-hint">No swatch groups yet. Add the first group above, then enter its colors.</p></div>
+}
+@foreach (var g in Model.Groups)
+{
+  <section class="p-card p-swatch__group" style="margin-top:18px" aria-label="@g.Name">
+    <div class="p-swatch__parent">
+      <h2>@g.Name</h2>
+      <span class="p-product-parent__status">
+        @if (!g.Active) {<span class="p-tag">Inactive</span>}
+        <span class="p-tag p-tag--teal">@g.ProductCount products</span>
+        <a class="p-btn p-btn--ghost p-btn--sm" href="/admin/swatch?group=@g.Id#edit-group">Edit group</a>
+      </span>
+    </div>
+    @if (g.Colors.Count == 0)
+    {
+      <p class="p-hint">This group has no colors.</p>
+    }
+    else
+    {
+      <table class="p-table p-table--frequent">
+        <thead><tr><th>Color</th><th>Hex</th><th>Usage</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var r in g.Colors)
+        {
+          var style = SwatchModel.Style(r.ImagePath, r.Code);
+          <tr>
+            <td data-label="Color">
+              <span class="p-swatch__color">
+                <span class="p-color@(style is null ? " p-color--empty" : "")" style="@style"></span>
+                <span><b>@r.Name</b><small>@(r.SwatchCode ?? "No code")@(r.ImagePath is not null ? " · sample image" : "")</small></span>
+              </span>
+            </td>
+            <td class="p-mono" data-label="Hex">@(r.Code ?? "—")</td>
+            <td data-label="Usage">@r.ProductCount products</td>
+            <td data-label="Status">@if (r.Active) {<span class="p-tag p-tag--ok">Active</span>} else {<span class="p-tag">Inactive</span>}</td>
+            <td class="p-num"><a class="p-btn p-btn--ghost p-btn--sm" href="/admin/swatch?color=@r.Id#edit">Edit</a></td>
+          </tr>
+        }
+        </tbody>
+      </table>
+    }
+    <form method="post" asp-page-handler="ColorAdd" asp-route-group="@g.Id" class="p-swatch__add" novalidate>
+      @{ var full = Model.NewColorGroup == g.Id; }
+      <div class="p-field">
+        <label for="new-color-name-@g.Id">New color</label>
+        <input class="p-input" id="new-color-name-@g.Id" name="NewColor.Name" value="@(full ? Model.NewColor.Name : null)" maxlength="256" placeholder="Name (for example Anthracite)">
+      </div>
+      <div class="p-field">
+        <label for="new-color-code-@g.Id">Swatch code</label>
+        <input class="p-input" id="new-color-code-@g.Id" name="NewColor.SwatchCode" value="@(full ? Model.NewColor.SwatchCode : null)" maxlength="64" placeholder="Optional">
+      </div>
+      <div class="p-field">
+        <label for="new-color-hex-@g.Id">Hex</label>
+        <input class="p-input" id="new-color-hex-@g.Id" name="NewColor.Code" value="@(full ? Model.NewColor.Code : null)" maxlength="7" placeholder="#8B5A2B">
+      </div>
+      <button class="p-btn p-btn--ghost" type="submit">Add color</button>
+    </form>
+  </section>
+}

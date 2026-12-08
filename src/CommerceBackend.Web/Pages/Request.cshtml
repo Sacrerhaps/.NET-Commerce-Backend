@@ -1,0 +1,14 @@
+@page "/request"
+@model RequestModel
+@{ Layout = null; }
+@*
+  Error screen for a form submission without scripts (POST /request; with a scripted form this page is not rendered, the reply is JSON).
+*@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Your message could not be sent</title></head><body>
+<main>
+  <h1>Your message could not be sent</h1>
+  <p role="alert">@Model.ErrorMessage</p>
+  <p><a href="@Model.ReturnPath">Go back to the page</a></p>
+</main>
+</body></html>

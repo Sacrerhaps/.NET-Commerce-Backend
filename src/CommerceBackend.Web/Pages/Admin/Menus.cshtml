@@ -1,0 +1,55 @@
+@page "/admin/menus"
+@model MenusModel
+@using System.Globalization
+@using CommerceBackend.Web.Data
+@{
+    ViewData["Title"] = "Menus"; ViewData["Kicker"] = "Site"; ViewData["Menu"] = "menus";
+    ViewData["Sub"] = "Main menu, mobile menu, footer columns and legal links. Each position is saved separately and is visible on the site right away.";
+}
+<link rel="stylesheet" href="~/css/panel-page.css" asp-append-version="true">
+<link rel="stylesheet" href="~/css/panel-menu.css" asp-append-version="true">
+<script src="~/js/panel-picker.js" asp-append-version="true" defer></script>
+<script src="~/js/panel-menus.js" asp-append-version="true" defer></script>
+
+<div class="p-chips" role="navigation" aria-label="Menu positions">
+  @foreach (var k in Model.Cards)
+  {
+    <a class="p-chip" href="#m-@k.Position">@k.Name<b>@k.Items.Count</b></a>
+  }
+</div>
+
+@foreach (var k in Model.Cards)
+{
+  var empty = new MenuItemRow("__K__", null, 1, "", MenuTargetType.Url, null, null, null, null, null, null, null, true, false, null, null);
+  <section class="p-card p-menu-card" id="m-@k.Position" aria-labelledby="m-@k.Position-title">
+    <div class="p-card__h"><h2 id="m-@k.Position-title">@k.Name</h2></div>
+    <p class="p-hint">@k.Description</p>
+    <form method="post" asp-page-handler="Save" asp-route-position="@k.Position" id="menu-@k.Position" class="p-form" data-menu-form novalidate>
+      <input type="hidden" name="Version" value="@k.Version">
+      @if (k.TitleVar)
+      {
+        <div class="p-field">
+          <label for="m-@k.Position-column-title">Column title</label>
+          <input class="p-input" type="text" id="m-@k.Position-column-title" name="m:@k.Position:title" value="@k.Title" maxlength="@CommerceDb.ShortText" autocomplete="off" help="Shown as a small title above the column." empty="The title is not shown; the column has only its links." />
+        </div>
+      }
+      @if (k.Error is not null){<p class="p-alert p-alert--bad" role="alert">@k.Error</p>}
+      <ol class="p-sort p-menu-list" data-sort data-menu-list aria-label="@k.Name items">
+        @foreach (var o in k.Items)
+        {
+          <partial name="_MenuItem" model="new MenuItemFormModel(k.Position, o, Model.Context)" />
+        }
+      </ol>
+      <p class="p-hint" data-menu-empty hidden="@(k.Items.Count > 0)">This position has no items yet; it is not shown on the site.</p>
+      <template data-item-template>
+        <partial name="_MenuItem" model="new MenuItemFormModel(k.Position, empty, Model.Context)" />
+      </template>
+      <div class="p-acts p-menu-action">
+        <button class="p-btn p-btn--ghost" type="button" data-item-add>+ Add item</button>
+        <span class="p-hint p-menu-action__dirty" data-dirty hidden>Unsaved changes</span>
+        <button class="p-btn p-btn--teal" type="submit">Save @k.Name</button>
+      </div>
+    </form>
+  </section>
+}
+<partial name="_PickerWindow" />

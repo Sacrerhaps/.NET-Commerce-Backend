@@ -1,0 +1,35 @@
+<Project>
+  <!-- Package versions in a single place. Change them only here. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <!-- Transitive packages are also pinned to the versions here (for security patches). -->
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.13" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.13" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.13" />
+    <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="10.0.13" />
+    <!-- Panel identity: ASP.NET Core Identity on CommerceDb (Infrastructure/IdentitySetup.cs). -->
+    <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.13" />
+    <!-- Logging to a rolling file (Infrastructure/Logging.cs). Serilog.AspNetCore 10.0.0 and Sinks.File 7.0.0 are stable. -->
+    <PackageVersion Include="Serilog.AspNetCore" Version="10.0.0" />
+    <PackageVersion Include="Serilog.Sinks.File" Version="7.0.0" />
+    <!-- Rich text cleaning (Shared/HtmlCleaner.cs): HtmlSanitizer 9.2.1039, MIT. Its dependencies
+         AngleSharp 1.7.2 and AngleSharp.Css 1.0.2 are MIT too. -->
+    <PackageVersion Include="HtmlSanitizer" Version="9.2.1039" />
+    <!-- Image processing (Infrastructure/MediaPipeline.cs): SkiaSharp, MIT. ImageSharp is deliberately not used (license; a test scans
+         the packages, see MediaTests). SkiaSharp brings the native libraries for Windows (libSkiaSharp.dll, IIS) and macOS as its own dependencies
+         (NativeAssets.Win32 / NativeAssets.macOS, same version); for Linux (CI) the dependency-free native package is added separately, MIT.
+         4.153.1 is stable; both lines must stay on the same version. -->
+    <PackageVersion Include="SkiaSharp" Version="4.153.1" />
+    <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.153.1" />
+    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.13" />
+    <!-- The version of System.Security.Cryptography.Pkcs that comes through SqlClient 9.0.11 has a known vulnerability; 10.0.13 is patched. -->
+    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
+    <PackageVersion Include="coverlet.collector" Version="6.0.4" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageVersion Include="xunit" Version="2.9.3" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+</Project>

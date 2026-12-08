@@ -1,0 +1,28 @@
+# Build output
+bin/
+obj/
+*.user
+*.suo
+.vs/
+.idea/
+.vscode/
+
+# Local data: databases, uploads, logs, data protection keys
+App_Data/
+*.db
+*.db-shm
+*.db-wal
+logs/
+*.log
+.env
+.env.*
+!.env.example
+
+# Test results and coverage
+TestResults/
+coverage/
+*.trx
+
+# OS files
+.DS_Store
+Thumbs.db

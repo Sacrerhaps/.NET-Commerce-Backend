@@ -1,0 +1,49 @@
+@page "/admin/products/{id:int}/seo"
+@model SeoModel
+@using CommerceBackend.Web.Shared
+@{
+    ViewData["Title"] = Model.Title!.Name; ViewData["Kicker"] = "Product edit · SEO"; ViewData["Menu"] = "product";
+    var title = string.IsNullOrWhiteSpace(Model.MetaTitle) ? Model.AutomaticTitle : Model.MetaTitle.Trim();
+    var description = string.IsNullOrWhiteSpace(Model.MetaDescription) ? Model.AutomaticDescription : Model.MetaDescription.Trim();
+    var siteSuffix = ProductSeo.SiteSuffix(Model.SiteName);
+    var fullTitle = title + siteSuffix;
+}
+<link rel="stylesheet" href="~/css/panel-product.css" asp-append-version="true">
+<script src="~/js/panel-product.js" asp-append-version="true" defer></script>
+<partial name="_ProductTabs" model="Model" />
+
+<div class="p-product-layout">
+  <form method="post" class="p-card p-form" novalidate data-seo data-site-suffix="@siteSuffix">
+    <input type="hidden" name="Version" value="@Model.Version">
+    <div class="p-field">
+      <label for="MetaTitle">Meta title</label>
+      <input class="p-input p-seo__field" id="MetaTitle" name="MetaTitle" value="@Model.MetaTitle" maxlength="@SeoModel.TitleLimit"
+             placeholder="@Model.AutomaticTitle" data-seo-title data-automatic="@Model.AutomaticTitle"
+             help="Shown in search results and the browser tab; “@Model.SiteName” is added at the end."
+             empty="The faded automatic title is used (product name · category); you do not have to fill this in." />
+      <p class="p-counter" data-counter="title" data-suggestion="@ProductSeo.TitleSuggested">Page title @fullTitle.Length / @ProductSeo.TitleSuggested characters</p>
+    </div>
+    <div class="p-field">
+      <label for="MetaDescription">Meta description</label>
+      <textarea class="p-area p-area--short p-seo__field" id="MetaDescription" name="MetaDescription" maxlength="@SeoModel.DescriptionLimit"
+                placeholder="@Model.AutomaticDescription" data-seo-description data-automatic="@Model.AutomaticDescription"
+                help="Shown under the title in search results. Do not write prices: they go stale when the price changes."
+                empty="The faded automatic description is used (the first sentence of the short description); you do not have to fill this in.">@Model.MetaDescription</textarea>
+      <p class="p-counter" data-counter="description" data-suggestion="@ProductSeo.DescriptionSuggested">@description.Length / @ProductSeo.DescriptionSuggested characters</p>
+    </div>
+    <p class="p-hint">The address (slug) is changed on the <a class="p-link" href="@ProductTabs.Address(Model.Id, ProductTab.Basic)">Basic tab</a>; the old address redirects to the new one automatically.</p>
+    <div class="p-form__alt">
+      <button class="p-btn p-btn--teal" type="submit">Save</button>
+    </div>
+  </form>
+
+  <aside class="p-card p-google" aria-labelledby="google-title">
+    <div class="p-card__h"><h2 id="google-title">Search result preview</h2></div>
+    <div class="p-google__result">
+      <span class="p-google__address" data-preview-address>@Model.Address</span>
+      <span class="p-google__title" data-preview-title>@ProductSeo.Shorten(fullTitle, ProductSeo.TitleSuggested)</span>
+      <span class="p-google__description" data-preview-description>@ProductSeo.Shorten(description, ProductSeo.DescriptionSuggested)</span>
+    </div>
+    <p class="p-hint">Approximate view. Search engines shorten long titles and descriptions, and sometimes pick text from the page itself.</p>
+  </aside>
+</div>

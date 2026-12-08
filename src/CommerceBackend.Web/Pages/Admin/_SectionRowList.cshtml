@@ -1,0 +1,33 @@
+@model SectionFormModel
+@using System.Text.Json.Nodes
+@using CommerceBackend.Web.Infrastructure.Content
+@* An item in the section list (left column): handle, name and live summary, hide / copy / delete, up and down. The order is the DOM order of the hidden "Order" fields. *@
+@{
+    var t = Model.Type;
+    var label = t?.Label ?? "Unrecognized section";
+    var summary = t is null ? "A section this site does not know; it is stored as it is and not shown on the site." : SectionForm.Summary(t, Model.Section["fields"] as JsonObject ?? []);
+}
+<li class="p-sort__item p-section@(Model.Hidden ? " is-hidden" : "")@(t is null ? " is-unrecognized" : "")" data-sort-item data-section="@Model.Id" data-sort-name="@label" data-type="@(t?.Key)">
+  <input type="hidden" name="@SectionForm.OrderName" value="@Model.Id">
+  <button type="button" class="p-sort__hold" data-sort-handle aria-label="Move: @label">⋮⋮</button>
+  @if (t is not null)
+  {
+    <button type="button" class="p-section__select" data-section-select aria-controls="section-@Model.Id"><b>@label</b><small data-section-summary>@summary</small></button>
+  }
+  else
+  {
+    <span class="p-section__select"><b>@label</b><small>@summary</small></span>
+  }
+  <span class="p-section__tool">
+    @if (t is not null)
+    {
+      <button type="button" class="p-btn p-btn--ghost p-btn--sm" data-section-hide aria-pressed="@(Model.Hidden ? "true" : "false")">@(Model.Hidden ? "Show" : "Hide")</button>
+      <button type="button" class="p-btn p-btn--ghost p-btn--sm" data-section-copy>Copy</button>
+    }
+    <button type="button" class="p-btn p-btn--ghost p-btn--sm" data-section-delete>Delete</button>
+  </span>
+  <span class="p-sort__buttons">
+    <button type="button" data-sort-up aria-label="Move up">↑</button>
+    <button type="button" data-sort-down aria-label="Move down">↓</button>
+  </span>
+</li>

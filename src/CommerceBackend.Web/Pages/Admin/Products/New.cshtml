@@ -1,0 +1,95 @@
+@page "/admin/products/new"
+@model NewProductModel
+@using CommerceBackend.Web.Shared
+@{
+    ViewData["Title"] = "New product"; ViewData["Kicker"] = "Catalog · Products"; ViewData["Menu"] = "product";
+    ViewData["Sub"] = "Required fields: name, primary category and sales type. The product is saved as inactive; add images and a description, then publish it once the publication check is complete.";
+    var f = Model.Form;
+}
+<link rel="stylesheet" href="~/css/panel-product.css" asp-append-version="true">
+<script src="~/js/panel-product.js" asp-append-version="true" defer></script>
+
+<form method="post" class="p-card p-form p-product-new" novalidate data-vat-account>
+  <div class="p-field">
+    <label for="Form_Name">Product name <span class="p-required">required</span></label>
+    <input class="p-input" asp-for="Form.Name" maxlength="200" required autofocus help="The address (slug) is generated from this name; it can be changed on the Basic tab.">
+  </div>
+  <div class="p-row">
+    <div class="p-field">
+      <label for="Form_PrimaryCategory">Primary category <span class="p-required">required</span></label>
+      <select class="p-select" asp-for="Form.PrimaryCategory" required help="Other categories are added on the Basic tab.">
+        <option value="">Choose…</option>
+        @foreach (var k in Model.Categories)
+        {
+          <option value="@k.Id" selected="@(f.PrimaryCategory == k.Id)">@k.Label@(k.Active ? "" : " (inactive)")</option>
+        }
+      </select>
+    </div>
+    <div class="p-field">
+      <label for="Form_SalesType">Sales type <span class="p-required">required</span></label>
+      <select class="p-select" asp-for="Form.SalesType" required help="Quote-only products show no price on the storefront, only a “Request a quote” button.">
+        <option value="">Choose…</option>
+        <option value="Sales" selected="@(f.SalesType == SalesType.Sales)">For sale (with price)</option>
+        <option value="QuoteRequest" selected="@(f.SalesType == SalesType.QuoteRequest)">Quote only</option>
+      </select>
+    </div>
+  </div>
+  <div class="p-row">
+    <div class="p-field">
+      <label for="Form_ManufacturerCode">Manufacturer code</label>
+      <input class="p-input p-code" asp-for="Form.ManufacturerCode" maxlength="64" autocomplete="off" spellcheck="false"
+        help="For example KIVA 01. When filled it must be unique and is stored in one normal form." empty="The product counts as added manually; the price list tool does not touch it.">
+    </div>
+    <div class="p-field">
+      <label for="Form_Marka">Brand</label>
+      <input class="p-input" asp-for="Form.Marka" maxlength="256" empty="Shown as the brand on the storefront; defaults to the company name.">
+    </div>
+  </div>
+  <div class="p-row">
+    <div class="p-field">
+      <label for="Form_ShippingClass">Shipping class</label>
+      <select class="p-select" asp-for="Form.ShippingClass">
+        <option value="ShipsByCourier">Standard shipping</option>
+        <option value="FreightRequired">Freight required</option>
+        <option value="OnlyQuote">Quote only</option>
+      </select>
+    </div>
+    <div class="p-field p-field--box">
+      <label class="p-box"><input class="p-check" asp-for="Form.IsBundle"> This product is a bundle</label>
+      <p class="p-hint">Parts are added on the “Bundle parts” tab after saving.</p>
+    </div>
+  </div>
+  <fieldset class="p-field p-product-new__variant">
+    <legend>First variant (“Standard”)</legend>
+    <p class="p-hint">Even a product with one variant keeps its price on the variant. Other sizes or options are added on the Variants tab.</p>
+    <div class="p-row3">
+      <div class="p-field">
+        <label for="Form_Price">Price (VAT included, ₺)</label>
+        <input class="p-input p-num" asp-for="Form.Price" inputmode="decimal" autocomplete="off" data-price
+          empty="0 is saved; a product for sale cannot be published without a price.">
+      </div>
+      <div class="p-field">
+        <label for="Form_VatRate">VAT %</label>
+        <select class="p-select" asp-for="Form.VatRate" data-vat>
+          @foreach (var o in VariantsModel.VatOptions.Select(AmountText.Ratio).Prepend(f.VatRate ?? "").Where(x => x.Length > 0).Distinct())
+          {
+            <option value="@o" selected="@(o == f.VatRate)">%@o</option>
+          }
+        </select>
+      </div>
+      <div class="p-field">
+        <label for="Form_StockStatus">Stock status</label>
+        <select class="p-select" asp-for="Form.StockStatus">
+          <option value="InStock">In stock</option>
+          <option value="MadeToOrder">Made to order</option>
+          <option value="SoldOut">Sold out</option>
+        </select>
+      </div>
+    </div>
+    <p class="p-hint">Excluding VAT: <output data-net aria-live="polite">—</output></p>
+  </fieldset>
+  <div class="p-form__alt">
+    <button class="p-btn p-btn--teal" type="submit">Add product (inactive)</button>
+    <a class="p-btn p-btn--ghost" href="/admin/products">Cancel</a>
+  </div>
+</form>

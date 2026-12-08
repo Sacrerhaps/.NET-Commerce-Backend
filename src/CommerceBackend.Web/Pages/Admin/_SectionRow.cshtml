@@ -1,0 +1,24 @@
+@model RowFormModel
+@using System.Text.Json.Nodes
+@using CommerceBackend.Web.Infrastructure.Content
+@* One row of a list field (for example a slide, a logo or a question): drag, arrow buttons, delete; the sub-fields are rendered with _SectionField. *@
+@{
+    var label = Model.Order >= 0 ? $"{Model.List.Label} {Model.Order + 1}" : Model.List.Label;
+}
+<li class="p-sort__item p-row" data-sort-item data-sort-name="@label" data-row>
+  <button type="button" class="p-sort__hold" data-sort-handle aria-label="Move: @label">⋮⋮</button>
+  <div class="p-row__fields">
+    <input type="hidden" name="@SectionForm.RowOrder(Model.SectionId, Model.ListPath)" value="@Model.Code">
+    @foreach (var alt in Model.List.RowFields)
+    {
+        var path = Model.ListPath + ":" + Model.Code + ":" + alt.Key;
+        var errorPath = $"{Model.ListPath}[{Model.Order}].{alt.Key}";
+        <partial name="_SectionField" model="new FieldFormModel(Model.SectionId, alt, path, errorPath, Model.Row[alt.Key], Model.Context)" />
+    }
+  </div>
+  <span class="p-sort__buttons">
+    <button type="button" data-sort-up aria-label="Move up">↑</button>
+    <button type="button" data-sort-down aria-label="Move down">↓</button>
+    <button type="button" data-row-delete aria-label="Delete row">×</button>
+  </span>
+</li>

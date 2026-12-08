@@ -1,0 +1,647 @@
+{
+  "description": "First-install content (ContentSeed). Written once to an empty database; after that it changes from the panel. A setting not listed here starts empty (the empty behavior is in SettingSchema). A menu item names its category by the \"category\" slug; an item whose category does not exist in the database is not written, nor is a group left empty by that. Category fields in sections also take a slug: a missing slug in a list is skipped, and a section whose single category is missing is not written.",
+  "removedSettings": {
+    "FooterStripLeft": "This platform is an affiliate of Example Holding",
+    "FooterStripRight": "Online store storefront"
+  },
+  "settings": {
+    "WhatsApp": "+90 212 555 01 00",
+    "SiteName": "Example Furniture Co.",
+    "SiteTitle": "Example Furniture Co. | Executive and Office Chairs",
+    "SiteDescription": "Example Furniture Co.: selected pieces in executive chairs, waiting sofas and meeting chairs. Prices include VAT.",
+    "ShareImage": "/img/hero/hero-office-2.jpg",
+    "CookieBannerText": "This site uses the cookies it needs to work. We use optional cookies only if you give consent, and you can withdraw your consent at any time. For details see {CookiePolicy}.",
+    "FooterIntro": "Selected pieces from Example Furniture Co., from executive chairs to waiting sofas.",
+    "FooterVatNote": "Our prices include VAT.",
+    "FooterContactTitle": "Need help?",
+    "FooterContactText": "For dimensions, stock or price, or anything else on your mind, you get a quick reply from the Example Furniture team. We usually respond within business days.",
+    "FooterContactButton": "Contact us",
+    "FooterContactLink": "/contact",
+    "CategoryTitlePrice": "By price, premium first",
+    "CategoryTitleManual": "Featured first",
+    "BlogEntry": "Notes from the Example Furniture team on office chair selection, workspace layout, ergonomics and care.",
+    "ShippingFee": "1000",
+    "FreeShippingThreshold": "100000",
+    "ProductWarrantyYear": "2",
+    "PartWarrantyYear": "5",
+    "DefaultWarrantyText": "{ProductWarrantyYear} years product / {PartWarrantyYear} years parts"
+  },
+  "pages": [
+    {
+      "key": "home",
+      "type": "Home",
+      "title": "Home",
+      "sections": [
+        {
+          "id": "cover",
+          "type": "cover_slide",
+          "version": 2,
+          "hidden": false,
+          "fields": {
+            "transitionDuration": 6.2,
+            "search": true,
+            "searchPlaceHolder": "Search by product, category or code",
+            "slides": [
+              {
+                "image": "/img/hero/hero-aster.webp",
+                "imageAlt": "Leather executive chair in an executive office with a city view",
+                "placement": "left",
+                "parentLabel": "Example Furniture Co.",
+                "altLabel": "Selected pieces",
+                "row1": "Furniture for the",
+                "row2": "executive office,",
+                "row3": "chosen with care.",
+                "text": "From executive chairs to guest chairs: a considered collection with clear prices and dimensions.",
+                "buttonText": "Explore the collection",
+                "buttonLink": "/products"
+              },
+              {
+                "image": "/img/hero/hero-halden.webp",
+                "imageAlt": "Orange leather executive and guest chairs in an executive office overlooking a forest",
+                "placement": "left",
+                "parentLabel": "Delivery nationwide",
+                "altLabel": "Setup included",
+                "row1": "From Example",
+                "row2": "to your office,",
+                "row3": "with confidence.",
+                "text": "One contact from order to installation; we stay with you until your office is ready.",
+                "buttonText": "Browse products",
+                "buttonLink": "/products"
+              },
+              {
+                "image": "/img/hero/hero-ostra.webp",
+                "imageAlt": "Executive and guest chairs on a terrace with a waterfront view",
+                "placement": "left",
+                "parentLabel": "Clear pricing",
+                "altLabel": "VAT included",
+                "row1": "Dimensions and price",
+                "row2": "known up front;",
+                "row3": "no surprises.",
+                "text": "The price you see is the price you pay, VAT included, with the dimensions.",
+                "buttonText": "Explore the collection",
+                "buttonLink": "/products"
+              }
+            ]
+          },
+          "view": {}
+        },
+        {
+          "id": "collections",
+          "type": "category_banner",
+          "version": 2,
+          "hidden": false,
+          "fields": {
+            "source": "all",
+            "priority": [
+              "manager-chairs",
+              "meeting-chairs",
+              "work-chairs",
+              "sofas"
+            ]
+          },
+          "view": {
+            "background": "open",
+            "gap": "narrow"
+          }
+        },
+        {
+          "id": "storefront",
+          "type": "product_storefront",
+          "version": 1,
+          "hidden": false,
+          "fields": {
+            "source": "categories",
+            "categoryCount": 3,
+            "productCount": 5,
+            "allSeeText": "See all"
+          },
+          "view": {
+            "background": "open",
+            "gap": "normal"
+          }
+        },
+        {
+          "id": "sofas",
+          "type": "product_storefront",
+          "version": 1,
+          "hidden": false,
+          "fields": {
+            "source": "category",
+            "category": "sofas",
+            "productCount": 5,
+            "allSeeText": "See all",
+            "altButtonText": "All products",
+            "altButtonLink": "/products"
+          },
+          "view": {
+            "background": "open",
+            "gap": "normal"
+          }
+        },
+        {
+          "id": "references",
+          "type": "shared",
+          "version": 1,
+          "hidden": false,
+          "fields": {
+            "page": "reference-banner"
+          },
+          "view": {}
+        }
+      ]
+    },
+    {
+      "key": "reference-banner",
+      "type": "Shared",
+      "title": "Trust and reference banner",
+      "sections": [
+        {
+          "id": "reference",
+          "type": "reference_banner",
+          "version": 1,
+          "hidden": false,
+          "fields": {
+            "signals": [
+              {
+                "icon": "shipping",
+                "title": "Free shipping",
+                "text": "Free shipping over {FreeShippingThreshold}"
+              },
+              {
+                "icon": "shield",
+                "title": "{ProductWarrantyYear} Year Product Warranty",
+                "text": "{PartWarrantyYear} year parts warranty"
+              },
+              {
+                "icon": "lightning",
+                "title": "Fast delivery",
+                "text": "In-stock items within one week"
+              },
+              {
+                "icon": "dealer",
+                "title": "Business customers",
+                "text": "Ask for a quote on larger orders.",
+                "connection": "/contact"
+              }
+            ],
+            "logos": [
+              {
+                "image": "/img/refs/client-1.png",
+                "name": "Example Client 1"
+              },
+              {
+                "image": "/img/refs/client-2.png",
+                "name": "Example Client 2"
+              },
+              {
+                "image": "/img/refs/client-3.png",
+                "name": "Example Client 3"
+              },
+              {
+                "image": "/img/refs/client-4.png",
+                "name": "Example Client 4"
+              },
+              {
+                "image": "/img/refs/client-5.png",
+                "name": "Example Client 5"
+              }
+            ]
+          },
+          "view": {
+            "gap": "normal"
+          }
+        }
+      ]
+    },
+    {
+      "key": "product-faq",
+      "type": "Shared",
+      "title": "Product page FAQ",
+      "sections": [
+        {
+          "id": "faq",
+          "type": "faq",
+          "version": 1,
+          "hidden": false,
+          "fields": {
+            "title": "Frequently asked questions",
+            "questions": [
+              {
+                "question": "How long does delivery take?",
+                "answer": "We deliver nationwide. Delivery time: {DeliveryDuration}. Most products are made to order, so the time can vary by product; the estimated delivery date is confirmed with your quote."
+              },
+              {
+                "question": "How long is the warranty?",
+                "answer": "Our products are under warranty for {ProductWarrantyYear} years from the delivery date, plus {PartWarrantyYear} years for parts. The warranty certificate is delivered with the product or electronically.\nA product that fails within the warranty period is repaired free of charge: no charge for labor, parts or freight. You can send your claim by e-mail or phone, with your reference number and, if possible, a photo of the fault."
+              },
+              {
+                "question": "How can I pay?",
+                "answer": "Payment options are agreed with our team when you confirm your quote, and bank transfer details are given in the quote. Our prices include VAT."
+              },
+              {
+                "question": "Is there a shipping fee?",
+                "answer": "The shipping fee is {ShippingFee}; shipping is free for orders of {FreeShippingThreshold} and above. The delivery charge that applies is stated in your quote before you confirm."
+              },
+              {
+                "question": "How do returns and exchanges work?",
+                "answer": "Example text: replace it with your own returns policy. You can cancel within 14 days of receiving the product, without giving a reason, and the amount is refunded within 14 days after we receive your notice.\nProducts made to your special request, such as a size, color or fabric outside the catalog, are not covered. If you want a different upholstery or color, you can return the product and place a new order."
+              },
+              {
+                "question": "What should I do if the product arrives damaged or faulty?",
+                "answer": "Tell us by e-mail or phone; a photo of the damage speeds up the process. If no report was written at delivery, your legal rights for a damaged or faulty product remain. For a faulty product you can choose between cancelling the contract, a price reduction, free repair or replacement."
+              },
+              {
+                "question": "Do you offer bulk purchases and corporate quotes?",
+                "answer": "Yes. For office-scale purchases we prepare a project-based price quote. You can reach us on our WhatsApp line or the Contact page to ask for a quote."
+              }
+            ]
+          },
+          "view": {
+            "gap": "normal"
+          }
+        }
+      ]
+    },
+    {
+      "key": "about",
+      "type": "Fixed",
+      "title": "About",
+      "sections": [
+        {
+          "id": "login",
+          "type": "page_entry",
+          "version": 1,
+          "hidden": false,
+          "fields": {
+            "text": "This page is being prepared. If you have questions you can write to us on our WhatsApp line.",
+            "directory": "no"
+          }
+        },
+        {
+          "id": "call",
+          "type": "cta",
+          "version": 1,
+          "hidden": false,
+          "fields": {
+            "buttonText": "Browse our products",
+            "buttonLink": "/products"
+          }
+        }
+      ]
+    },
+    {
+      "key": "contact",
+      "type": "Fixed",
+      "title": "Contact",
+      "sections": [
+        {
+          "id": "login",
+          "type": "page_entry",
+          "version": 1,
+          "hidden": false,
+          "fields": {
+            "text": "This page is being prepared. If you have questions you can write to us on our WhatsApp line.",
+            "directory": "no"
+          }
+        },
+        {
+          "id": "call",
+          "type": "cta",
+          "version": 1,
+          "hidden": false,
+          "fields": {
+            "buttonText": "Browse our products",
+            "buttonLink": "/products"
+          }
+        },
+        {
+          "id": "card",
+          "type": "contact_card",
+          "version": 1,
+          "hidden": true,
+          "fields": {
+            "title": "Write to us",
+            "description": "Enter your name, phone number or e-mail address, and your message; your message is sent to our team by e-mail.",
+            "buttonText": "Send",
+            "quoteTitle": "Looking for a bulk purchase or a corporate quote?",
+            "quoteText": "Send us the product and quantity and we will come back with a price quote for your project.",
+            "quoteButton": "Request a quote",
+            "quoteFormTitle": "Corporate quote",
+            "quoteFormDescription": "Enter your company name and the products and quantity you need; your quote request is sent to our team by e-mail.",
+            "quoteButtonText": "Request a quote",
+            "backTitle": "Just have a question?",
+            "backText": "Go back to the message form and write to us directly.",
+            "backButton": "Back to the message form"
+          }
+        }
+      ]
+    },
+    {
+      "key": "delivery-and-damage",
+      "type": "Fixed",
+      "title": "Delivery and Damage",
+      "published": false,
+      "sections": [
+        {
+          "id": "login",
+          "type": "page_entry",
+          "version": 1,
+          "hidden": false,
+          "fields": {
+            "directory": "no"
+          }
+        }
+      ]
+    },
+    {
+      "key": "showroom",
+      "type": "Fixed",
+      "title": "Showroom",
+      "published": false,
+      "sections": [
+        {
+          "id": "login",
+          "type": "page_entry",
+          "version": 1,
+          "hidden": false,
+          "fields": {
+            "directory": "no"
+          }
+        }
+      ]
+    }
+  ],
+  "menus": [
+    {
+      "position": "Parent",
+      "items": [
+        {
+          "label": "Armchairs",
+          "target": "Group",
+          "children": [
+            {
+              "label": "Manager Chairs",
+              "target": "Category",
+              "category": "manager-chairs"
+            },
+            {
+              "label": "Work Chairs",
+              "target": "Category",
+              "category": "work-chairs"
+            },
+            {
+              "label": "Meeting Chairs",
+              "target": "Category",
+              "category": "meeting-chairs"
+            },
+            {
+              "label": "Guest Chairs",
+              "target": "Category",
+              "category": "guest-chairs"
+            },
+            {
+              "label": "Chief Chairs",
+              "target": "Category",
+              "category": "chief-chairs"
+            },
+            {
+              "label": "Gamer Chairs",
+              "target": "Category",
+              "category": "gamer-chairs"
+            }
+          ]
+        },
+        {
+          "label": "Waiting and Sofa",
+          "target": "Group",
+          "children": [
+            {
+              "label": "Waiting Chairs",
+              "target": "Category",
+              "category": "waiting-chairs"
+            },
+            {
+              "label": "Sofas",
+              "target": "Category",
+              "category": "sofas"
+            },
+            {
+              "label": "Wingchairs",
+              "target": "Category",
+              "category": "wingchairs"
+            },
+            {
+              "label": "Poufs",
+              "target": "Category",
+              "category": "poufs"
+            }
+          ]
+        },
+        {
+          "label": "Accessories",
+          "target": "Group",
+          "children": [
+            {
+              "label": "SideTables",
+              "target": "Category",
+              "category": "sidetables"
+            },
+            {
+              "label": "Stools",
+              "target": "Category",
+              "category": "stools"
+            },
+            {
+              "label": "Chairs",
+              "target": "Category",
+              "category": "chairs"
+            }
+          ]
+        },
+        {
+          "label": "Swatch",
+          "target": "Url",
+          "url": "/swatch"
+        },
+        {
+          "label": "About",
+          "target": "Url",
+          "url": "/about"
+        },
+        {
+          "label": "Contact",
+          "target": "Url",
+          "url": "/contact"
+        }
+      ]
+    },
+    {
+      "position": "Mobile",
+      "items": [
+        {
+          "label": "Armchairs",
+          "target": "Group",
+          "children": [
+            {
+              "label": "Manager Chairs",
+              "target": "Category",
+              "category": "manager-chairs"
+            },
+            {
+              "label": "Work Chairs",
+              "target": "Category",
+              "category": "work-chairs"
+            },
+            {
+              "label": "Meeting Chairs",
+              "target": "Category",
+              "category": "meeting-chairs"
+            },
+            {
+              "label": "Guest Chairs",
+              "target": "Category",
+              "category": "guest-chairs"
+            },
+            {
+              "label": "Chief Chairs",
+              "target": "Category",
+              "category": "chief-chairs"
+            },
+            {
+              "label": "Gamer Chairs",
+              "target": "Category",
+              "category": "gamer-chairs"
+            }
+          ]
+        },
+        {
+          "label": "Waiting and Sofa",
+          "target": "Group",
+          "children": [
+            {
+              "label": "Waiting Chairs",
+              "target": "Category",
+              "category": "waiting-chairs"
+            },
+            {
+              "label": "Sofas",
+              "target": "Category",
+              "category": "sofas"
+            },
+            {
+              "label": "Wingchairs",
+              "target": "Category",
+              "category": "wingchairs"
+            },
+            {
+              "label": "Poufs",
+              "target": "Category",
+              "category": "poufs"
+            }
+          ]
+        },
+        {
+          "label": "Accessories",
+          "target": "Group",
+          "children": [
+            {
+              "label": "SideTables",
+              "target": "Category",
+              "category": "sidetables"
+            },
+            {
+              "label": "Stools",
+              "target": "Category",
+              "category": "stools"
+            },
+            {
+              "label": "Chairs",
+              "target": "Category",
+              "category": "chairs"
+            }
+          ]
+        },
+        {
+          "label": "Swatch",
+          "target": "Url",
+          "url": "/swatch"
+        },
+        {
+          "label": "About",
+          "target": "Url",
+          "url": "/about"
+        },
+        {
+          "label": "Contact",
+          "target": "Url",
+          "url": "/contact"
+        }
+      ]
+    },
+    {
+      "position": "Footer1",
+      "title": "Products",
+      "items": [
+        {
+          "label": "All Products",
+          "target": "Url",
+          "url": "/products"
+        },
+        {
+          "label": "Categories (first 4)",
+          "target": "CategoriesAutomatic",
+          "quantity": 4
+        }
+      ]
+    },
+    {
+      "position": "Footer2",
+      "title": "Corporate",
+      "items": [
+        {
+          "label": "Pre-information form",
+          "target": "Url",
+          "url": "/on-notice-form/"
+        },
+        {
+          "label": "Distance sales agreement",
+          "target": "Url",
+          "url": "/distance-sales-agreement/"
+        },
+        {
+          "label": "Cancellation and refund conditions",
+          "target": "Url",
+          "url": "/cancel-and-refund-conditions/"
+        },
+        {
+          "label": "Privacy agreement",
+          "target": "Url",
+          "url": "/privacy-agreement/"
+        },
+        {
+          "label": "Membership agreement",
+          "target": "Url",
+          "url": "/membership-agreement/"
+        },
+        {
+          "label": "Personal data protection notice",
+          "target": "Url",
+          "url": "/data-protection/"
+        },
+        {
+          "label": "Cookie policy",
+          "target": "Url",
+          "url": "/cookie-policy/"
+        }
+      ]
+    },
+    {
+      "position": "Footer3",
+      "items": []
+    },
+    {
+      "position": "Legal",
+      "items": []
+    }
+  ]
+}

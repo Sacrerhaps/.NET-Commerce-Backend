@@ -1,0 +1,244 @@
+@page "/admin/categories/{id:int?}"
+@model CategoriesModel
+@{
+    ViewData["Title"] = "Categories"; ViewData["Kicker"] = "Catalog"; ViewData["Menu"] = "category";
+    ViewData["Sub"] = "Order and parent in the tree; the selected category's name, address, texts, cover and product order. Categories are never deleted, only deactivated.";
+    var s = Model.Selected;
+
+    void Dal(IReadOnlyList<CategoriesModel.Node> nodes, int? parent)
+    {
+        foreach (var d in nodes)
+        {
+            var k = d.K;
+            var selected = k.Id == Model.Id;
+            <li class="p-sort__item p-tree__item@(selected ? " is-selected" : "")" data-sort-item data-sort-name="@k.Name" data-tree-id="@k.Id">
+              <div class="p-tree__row">
+                <button type="button" class="p-sort__hold" data-sort-handle aria-label="Drag: @k.Name">⋮⋮</button>
+                <a class="p-tree__name" href="/admin/categories/@k.Id#edit" aria-current="@(selected ? "page" : null)">@k.Name</a>
+                <span class="p-mono p-tree__number" title="Number of products in this category">@k.ProductCount products</span>
+                @if (!k.Active) {<span class="p-tag">Inactive</span>}
+                <input type="hidden" name="TreeId" value="@k.Id">
+                <input type="hidden" name="TreeParent" value="@parent" data-tree-parent>
+                <span class="p-sort__buttons">
+                  <button type="button" data-tree-toleft aria-label="Move up one level: @k.Name">←</button>
+                  <button type="button" data-tree-saga aria-label="Move under the category above: @k.Name">→</button>
+                  <button type="button" data-sort-up aria-label="Move up: @k.Name">↑</button>
+                  <button type="button" data-sort-down aria-label="Move down: @k.Name">↓</button>
+                </span>
+              </div>
+              <ol class="p-sort p-tree__alt" data-sort aria-label="@k.Name subcategories">@{ Dal(d.Children, k.Id); }</ol>
+            </li>
+        }
+    }
+}
+<link rel="stylesheet" href="~/css/panel-category.css" asp-append-version="true">
+<script src="~/js/panel-tree.js" asp-append-version="true" defer></script>
+<script src="~/js/panel-rich-text.js" asp-append-version="true" defer></script>
+<div class="p-kat@(s is null ? "" : " p-kat--selected")">
+  <section class="p-kat__tree" aria-label="Category tree">
+    <div class="p-card">
+      <div class="p-card__h"><h2>Category tree</h2><span class="p-mono">@Model.CategoryCount categories</span></div>
+      @if (Model.Roots.Count == 0)
+      {
+        <p class="p-hint">No categories yet. Add the first one below.</p>
+      }
+      else
+      {
+        <form method="post" asp-page-handler="Tree" asp-route-id="@Model.Id" class="p-form">
+          <input type="hidden" name="Version" value="@Model.TreeVersion">
+          <p class="p-hint">Drag with the handle (⋮⋮) or use ↑ ↓ to move among siblings. → moves the item under the category above it, ← moves it up one level; dragging right or left does the same. Subcategories move along with it. Changes are saved with "Save order".</p>
+          <ol class="p-sort p-tree" data-sort data-tree>@{ Dal(Model.Roots, null); }</ol>
+          <div><button class="p-btn p-btn--teal" type="submit">Save order</button></div>
+        </form>
+      }
+    </div>
+    <div class="p-card">
+      <div class="p-card__h"><h2>New category</h2></div>
+      <form method="post" asp-page-handler="New" asp-route-id="@Model.Id" class="p-form" novalidate>
+        <div class="p-field">
+          <label for="New_Name">Name</label>
+          <input class="p-input" asp-for="New.Name" maxlength="256" help="Category title and the name in the category strip on the storefront." empty="Not added; a name is required.">
+        </div>
+        <div class="p-field">
+          <label for="New_Slug">Address (slug)</label>
+          <input class="p-input" asp-for="New.Slug" maxlength="200" autocomplete="off" spellcheck="false" help="Becomes the storefront address /products/address; lowercase letters, digits and dashes." empty="Generated from the name (Turkish letters are transliterated).">
+        </div>
+        <div class="p-field">
+          <label for="New_ParentId">Parent category</label>
+          <select class="p-select" asp-for="New.ParentId" empty="Becomes a root category.">
+            <option value="">Root (no parent category)</option>
+            @foreach (var o in Model.AllOptions)
+            {
+              <option value="@o.Id">@o.Label</option>
+            }
+          </select>
+        </div>
+        <div><button class="p-btn" type="submit">Add category</button></div>
+      </form>
+    </div>
+  </section>
+
+  @if (s is null)
+  {
+    <section class="p-kat__detail">
+      <div class="p-card"><p class="p-hint">Select a category in the tree to edit it.</p></div>
+    </section>
+  }
+  else
+  {
+    var summary = s.ProductCount == 0
+        ? "This category has no products."
+        : $"This category has {s.ProductCount} products; for {Model.PrimaryCount} of them it is the primary category. A product whose primary category is inactive counts as not ready to publish, and it is not listed on the storefront unless it has another active category.";
+    if (Model.ActiveAltCount > 0) summary += $" {Model.ActiveAltCount} subcategories stay active.";
+    <section class="p-kat__detail" id="edit" aria-label="@s.Name">
+      <div class="p-card">
+        <div class="p-card__h">
+          <h2>@s.Name</h2>
+          <span class="p-product-parent__status">
+            @if (s.Active) {<span class="p-tag p-tag--ok">Active</span>} else {<span class="p-tag">Inactive</span>}
+            @if (s.Active && s.ProductCount > 0) {<a class="p-btn p-btn--ghost p-btn--sm" href="/products/@s.Slug" target="_blank">View on storefront ↗</a>}
+          </span>
+        </div>
+        <form method="post" asp-page-handler="Save" asp-route-id="@s.Id" class="p-form" novalidate>
+          <input type="hidden" name="Version" value="@Model.FormVersion">
+          <div class="p-row">
+            <div class="p-field">
+              <label for="Form_Name">Name</label>
+              <input class="p-input" asp-for="Form.Name" maxlength="256" required help="Category title and the name in the category strip on the storefront." empty="Not saved; a name is required.">
+            </div>
+            <div class="p-field">
+              <label for="Form_Slug">Address (slug)</label>
+              <input class="p-input" asp-for="Form.Slug" maxlength="200" autocomplete="off" spellcheck="false"
+                     help="Storefront address /products/address. If you change it, the old address redirects permanently (301) to the new one, so old links and search results keep working."
+                     empty="Generated from the name (Turkish letters are transliterated).">
+            </div>
+          </div>
+          <div class="p-field">
+            <label for="Form_ParentId">Parent category</label>
+            <select class="p-select" asp-for="Form.ParentId" help="The category itself and its subcategories are not listed: a category cannot be moved under itself." empty="Becomes a root category.">
+              <option value="">Root (no parent category)</option>
+              @foreach (var o in Model.ParentOptions)
+              {
+                <option value="@o.Id">@o.Label</option>
+              }
+            </select>
+          </div>
+          <div class="p-field">
+            <label for="Form_Login">Intro text</label>
+            <textarea class="p-area p-area--short" asp-for="Form.Login" maxlength="2000"
+                      help="Short text under the heading on the storefront category page (plain text)."
+                      empty="No text under the heading."></textarea>
+          </div>
+          <div class="p-field">
+            <label for="Form_Description">Guide text below the list</label>
+            <textarea class="p-area p-area--long" asp-for="Form.Description" maxlength="20000" data-rich-text
+                      help="Guide text below the product list on the storefront category page (selection tips, dimension and care info). Bold, italic, headings, lists and links are available; only these formats are kept on save."
+                      empty="No text below the list."></textarea>
+          </div>
+          <div class="p-row">
+            <div class="p-field">
+              <label for="Form_MetaTitle">Meta title</label>
+              <input class="p-input" asp-for="Form.MetaTitle" maxlength="256" help="Title shown in search results and the browser tab." empty="The category name is used.">
+            </div>
+            <div class="p-field">
+              <label for="Form_MetaDescription">Meta description</label>
+              <textarea class="p-area p-area--short" asp-for="Form.MetaDescription" maxlength="512" help="Text under the title in search results; 150-160 characters is enough." empty="Written automatically from the category name and product count."></textarea>
+            </div>
+          </div>
+          <div><button class="p-btn p-btn--teal" type="submit">Save</button></div>
+        </form>
+      </div>
+
+      <div class="p-card">
+        <div class="p-card__h"><h2>Cover image</h2></div>
+        <p class="p-hint">The cover is not shown on the storefront yet: the home category band, the all-products category list and parent menu cards draw the category icon instead of a product photo. The cover you pick is stored.</p>
+        @if (Model.SelectedCover is { } kp)
+        {
+          <div class="p-kat__cover">
+            <img class="p-kat__cover-img" src="@kp.Small" alt="">
+            <div>
+              <b>@kp.Name</b>
+              @if (kp.InTrash) {<span class="p-tag p-tag--warn">In trash</span>}
+              <form method="post" asp-page-handler="Cover" asp-route-id="@s.Id">
+                <input type="hidden" name="Version" value="@Model.CategoryVersion">
+                <button class="p-btn p-btn--ghost p-btn--sm" type="submit">Remove cover</button>
+              </form>
+            </div>
+          </div>
+        }
+        else
+        {
+          <p class="p-hint">No cover selected.</p>
+        }
+        <partial name="_MediaPicker" model="Model.CoverPicker" />
+      </div>
+
+      <div class="p-card">
+        <div class="p-card__h"><h2>Product order in this category</h2><span class="p-mono">@Model.Products.Count products</span></div>
+        @if (Model.Products.Count == 0)
+        {
+          <p class="p-hint">This category has no products. Link a product to it from the product's Basic tab.</p>
+        }
+        else
+        {
+          <form method="post" asp-page-handler="ProductOrder" asp-route-id="@s.Id" class="p-form">
+            <input type="hidden" name="Version" value="@Model.CategoryVersion">
+            <p class="p-hint">The storefront category page lists products in this order. If no order was set, the list is sorted by price, highest first. A product added to this category from the panel goes to the end; a product with no order set appears first.</p>
+            <ol class="p-sort p-kat__products" data-sort>
+              @foreach (var u in Model.Products)
+              {
+                <li class="p-sort__item" data-sort-item data-sort-name="@u.Name">
+                  <button type="button" class="p-sort__hold" data-sort-handle aria-label="Drag: @u.Name">⋮⋮</button>
+                  <span class="p-mono p-kat__no" data-sort-no></span>
+                  @if (u.Image is { } g) {<img class="p-thumb" src="@g" alt="" loading="lazy">}
+                  <span class="p-kat__name">
+                    <a class="p-link" href="/admin/products/@u.ProductId/basic">@u.Name</a>
+                    <small>@(u.Code ?? "Added manually")@(u.Primary ? " · primary" : "")</small>
+                  </span>
+                  @if (!u.Active) {<span class="p-tag">Inactive</span>}
+                  @if (u.Temporary) {<span class="p-tag p-tag--warn">Temporary</span>}
+                  <input type="hidden" name="Order" value="@u.ProductId">
+                  <span class="p-sort__buttons">
+                    <button type="button" data-sort-up aria-label="Move up: @u.Name">↑</button>
+                    <button type="button" data-sort-down aria-label="Move down: @u.Name">↓</button>
+                  </span>
+                </li>
+              }
+            </ol>
+            <div><button class="p-btn p-btn--teal" type="submit">Save order</button></div>
+          </form>
+        }
+      </div>
+
+      <div class="p-card">
+        <div class="p-card__h"><h2>Status</h2></div>
+        @if (s.Active)
+        {
+          <form method="post" asp-page-handler="Inactive" asp-route-id="@s.Id" class="p-form"
+                data-confirmation data-confirmation-title="Deactivate &quot;@s.Name&quot;?" data-confirmation-summary="@summary">
+            <input type="hidden" name="Version" value="@Model.CategoryVersion">
+            <p>@summary</p>
+            <fieldset class="p-field p-kat__target">
+              <legend>Where should the category address (/products/@s.Slug) redirect?</legend>
+              <label><input type="radio" class="p-check" name="Target" value="products" checked> All products (/products)</label>
+              @if (Model.ParentActive)
+              {
+                <label><input type="radio" class="p-check" name="Target" value="parent"> Parent category (@Model.ParentName)</label>
+              }
+              <label><input type="radio" class="p-check" name="Target" value="none"> Do not write a redirect (the address returns "not found")</label>
+            </fieldset>
+            <div><button class="p-btn p-btn--ghost" type="submit">Deactivate</button></div>
+          </form>
+        }
+        else
+        {
+          <form method="post" asp-page-handler="Active" asp-route-id="@s.Id" class="p-form">
+            <input type="hidden" name="Version" value="@Model.CategoryVersion">
+            <p>This category is inactive: its storefront page does not open and its products are not listed under it. When you activate it, the address opens again and any redirect written while it was inactive closes automatically.</p>
+            <div><button class="p-btn p-btn--teal" type="submit">Activate</button></div>
+          </form>
+        }
+      </div>
+    </section>
+  }
+</div>

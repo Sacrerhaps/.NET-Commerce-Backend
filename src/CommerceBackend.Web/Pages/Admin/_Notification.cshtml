@@ -1,0 +1,16 @@
+@model PanelPageModel
+@* PanelPageModel notifications: PRG success message, error, concurrency conflict. Rendered by the panel layout. *@
+@if (Model.Info is string info)
+{
+  <div class="p-alert p-alert--ok" role="status"><span>@info</span></div>
+}
+@if (Model.Error is string error)
+{
+  <p class="p-alert p-alert--bad" role="alert">@error</p>
+}
+@if (Model.Conflict is string conflict)
+{
+  <div class="p-alert p-alert--bad p-conflict" role="alert">
+    <p><b>Not saved.</b> @conflict</p>
+  </div>
+}

@@ -1,0 +1,94 @@
+@page "/admin"
+@inject Catalog K
+@inject CommerceDb Db
+@using Microsoft.AspNetCore.Authorization
+@inject IAuthorizationService Permission
+@using CommerceBackend.Web.Infrastructure
+@using CommerceBackend.Web.Shared
+@using CommerceBackend.Web.Data
+@using CommerceBackend.Web.Pages.Admin
+@using CommerceBackend.Web.Pages.Admin.Products
+@using Microsoft.EntityFrameworkCore
+@{
+    var tr = System.Globalization.CultureInfo.InvariantCulture;
+    // Real count: same predicate as the "Not ready to publish" chip in the Products list (PublicationCheck.ReadyNot).
+    var readyNot = await Db.Products.AsNoTracking().CountAsync(PublicationCheck.ReadyNot);
+    var firstName = (User.FindFirst(IdentityClaims.Name)?.Value ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
+    // Requests carry personal data: the dashboard shows them only to roles that can open the requests screen.
+    var requestSees = (await Permission.AuthorizeAsync(User, PanelPermission.Order)).Succeeded;
+    var bugun = Clock.TurkeyClock(DateTime.UtcNow).Date;
+    var gunler = Enumerable.Range(0, 7).Select(i => bugun.AddDays(i - 6)).ToArray();
+    var newRequest = 0;
+    var buMonthRequest = 0;
+    var log = new int[7];
+    var lastRequests = new List<Request>();
+    if (requestSees)
+    {
+        newRequest = await Db.Requests.CountAsync(x => x.Status == RequestStatus.New);
+        var monthStart = Clock.Utc(new DateTime(bugun.Year, bugun.Month, 1));
+        buMonthRequest = await Db.Requests.CountAsync(x => x.CreationDate >= monthStart);
+        var weekStart = Clock.Utc(gunler[0]);
+        var times = await Db.Requests.AsNoTracking().Where(x => x.CreationDate >= weekStart).Select(x => x.CreationDate).ToListAsync();
+        foreach (var z in times)
+        {
+            var i = Array.IndexOf(gunler, Clock.TurkeyClock(z).Date);
+            if (i >= 0) log[i]++;
+        }
+        lastRequests = await Db.Requests.AsNoTracking().OrderByDescending(x => x.CreationDate).Take(5).ToListAsync();
+    }
+    var max = log.Max();
+    var altTitle = !requestSees ? "Current state of the catalog." : newRequest > 0 ? $"{newRequest.ToString("N0", tr)} new requests awaiting an answer." : "No new requests awaiting an answer.";
+    string Label(RequestStatus d) => d switch { RequestStatus.New => "p-tag p-tag--teal", RequestStatus.Replied => "p-tag p-tag--ok", _ => "p-tag" };
+}
+@{ ViewData["Title"] = firstName.Length > 0 ? "Hello, " + firstName : "Hello"; ViewData["Kicker"] = "Overview · " + Clock.TurkeyClock(DateTime.UtcNow).ToString("d MMMM", tr); ViewData["Menu"] = "summary"; ViewData["Guide"] = "general-overview"; ViewData["Sub"] = altTitle; }
+@section Actions { <div class="p-head__act"><a class="p-btn" href="/admin/products/new">+ Add product</a></div> }
+<div class="p-grid @(requestSees ? "p-grid--4" : "p-grid--2")">
+  @if (requestSees)
+  {
+    <div class="p-card p-stat"><span class="p-mono">New requests</span><b>@newRequest.ToString("N0", tr)</b><small><a class="p-link" href="/admin/requests?status=new">view list</a></small></div>
+    <div class="p-card p-stat"><span class="p-mono">Requests this month</span><b>@buMonthRequest.ToString("N0", tr)</b><small>@bugun.ToString("MMMM", tr)</small></div>
+  }
+  <div class="p-card p-stat"><span class="p-mono">Published products</span><b>@K.Products.Count.ToString("N0", tr)</b><small>@K.Categories().Count() categories</small></div>
+  <div class="p-card p-stat"><span class="p-mono">Not ready to publish</span><b>@readyNot.ToString("N0", tr)</b><small><a class="p-link" href="/admin/products?ready=no">products · view list</a></small></div>
+</div>
+@if (requestSees)
+{
+<div class="p-grid p-grid--2" style="margin-top:18px">
+  <div class="p-card">
+    <div class="p-card__h"><h2>Last requests</h2><a class="p-link" href="/admin/requests">All →</a></div>
+    @if (lastRequests.Count == 0)
+    {
+      <p>No requests yet. Requests from the site forms appear here.</p>
+    }
+    else
+    {
+    <table class="p-table">
+      <thead><tr><th>No</th><th>From</th><th>Type</th><th>Status</th></tr></thead>
+      <tbody>
+      @foreach (var t in lastRequests)
+      {
+        <tr><td data-label="No"><a class="p-link" href="/admin/requests/@t.Id">#@t.Id</a></td><td data-label="From"><b>@t.Name</b><br /><small class="p-hint">@Clock.TurkeyClock(t.CreationDate).ToString("d MMM HH:mm", tr)</small></td><td data-label="Type">@RequestsModel.TypeName(t.Type)</td><td data-label="Status"><span class="@Label(t.Status)">@RequestsModel.StatusName(t.Status)</span></td></tr>
+      }
+      </tbody>
+    </table>
+    }
+  </div>
+  <div class="p-card">
+    <div class="p-card__h"><h2>Last 7 days</h2><span class="p-mono">Requests</span></div>
+    @if (max == 0)
+    {
+      <p>No requests in the last 7 days.</p>
+    }
+    else
+    {
+    <div class="p-chart">
+      @for (var i = 0; i < 7; i++)
+      {
+        <span style="height:@(log[i] == 0 ? 3 : Math.Max(8, log[i] * 100 / max))%" class="@(log[i] == 0 ? "is-low" : null)" title="@gunler[i].ToString("d MMMM", tr): @log[i] requests"></span>
+      }
+    </div>
+    <div class="p-chart-x">@foreach (var g in gunler) {<span>@g.ToString("ddd", tr)</span>}</div>
+    }
+  </div>
+</div>
+}

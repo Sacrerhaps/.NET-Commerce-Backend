@@ -1,0 +1,122 @@
+@page "/admin/pages"
+@model PagesModel
+@using System.Globalization
+@using CommerceBackend.Web.Infrastructure
+@using CommerceBackend.Web.Shared
+@using CommerceBackend.Web.Data
+@{
+    ViewData["Title"] = "Pages"; ViewData["Kicker"] = "Site"; ViewData["Menu"] = "pages";
+    ViewData["Sub"] = "Home, fixed pages, free pages and shared sections. You write content as a draft, preview it, then publish; a published page does not change until you publish.";
+    var tr = CultureInfo.GetCultureInfo("tr-TR");
+    var filter = Model.TypeFilter ?? "all";
+    string Time(DateTime t) => Clock.TurkeyClock(t).ToString("d MMM yyyy HH:mm", tr);
+    var filters = new (string Key, string Label)[] { ("all", "All"), ("fixed", "Home and fixed"), ("free", "Free"), ("shared", "Shared sections"), ("draft", "With draft") };
+}
+<link rel="stylesheet" href="~/css/panel-page.css" asp-append-version="true">
+
+<div class="p-chips" role="navigation" aria-label="Page type">
+  @foreach (var (key, label) in filters)
+  {
+    <a class="p-chip@(filter == key ? " is-on" : "")" href="@(key == "all" ? "/admin/pages" : "/admin/pages?type=" + key)" aria-current="@(filter == key ? "page" : null)">@label<b>@Model.Numbers.GetValueOrDefault(key)</b></a>
+  }
+</div>
+
+<section class="p-card">
+  @if (Model.Rows.Count == 0)
+  {
+    <p class="p-hint">No pages match this filter.</p>
+  }
+  else
+  {
+    <table class="p-table">
+      <thead><tr><th>Page</th><th>Type</th><th>Address</th><th>Status</th><th>Last change</th><th></th></tr></thead>
+      <tbody>
+      @foreach (var s in Model.Rows)
+      {
+        <tr>
+          <td data-label="Page"><a class="p-link" href="/admin/page/@s.Id"><b>@s.Title</b></a></td>
+          <td data-label="Type">@(s.Type switch { PageType.Home => "Home", PageType.Fixed => "Fixed", PageType.Free => "Free", PageType.Blog => "Blog post", _ => "Shared section" })</td>
+          <td data-label="Address">
+            @if (s.Address is { } address && s.Active && s.Published){<a href="@address" target="_blank" rel="noopener"><code>@address</code></a>}
+            else if (s.Address is { } address2){<code>@address2</code>}
+            else if (s.Type == PageType.Shared){<span class="p-hint">@(PagesModel.UsageText(s.Usage, s.TemplateUsage) ?? "Not used anywhere")</span>}
+          </td>
+          <td data-label="Status">
+            @if (!s.Active){<span class="p-tag p-tag--bad">Inactive</span>}
+            else if (!s.Published){<span class="p-tag p-tag--warn">Not published</span>}
+            else {<span class="p-tag p-tag--ok">Published</span>}
+            @if (s.DraftVar){<span class="p-tag p-tag--warn">Has draft</span>}
+          </td>
+          <td data-label="Last change">@(s.LastChange is { } t ? Time(t) + (s.LastPerformer is { Length: > 0 } y ? " · " + y : "") : "—")</td>
+          <td class="p-num">
+            <div class="p-acts">
+              <a class="p-btn p-btn--ghost p-btn--sm" href="/admin/page/@s.Id">Edit</a>
+              @if (s.DraftVar || s.Published)
+              {
+                <a class="p-btn p-btn--ghost p-btn--sm" href="/admin/preview/page/@s.Id" target="_blank" rel="noopener">Preview</a>
+              }
+              @if (s.Type != PageType.Home)
+              {
+                <form method="post" asp-page-handler="Status" asp-route-pageId="@s.Id" asp-route-active="@(!s.Active ? "true" : "false")"
+                      data-confirmation data-confirmation-title="@(s.Active ? "Deactivate this page?" : "Reactivate this page?")"
+                      data-confirmation-summary="@(s.Active ? $"\"{s.Title}\" will return 404 on the site and its links in menus will be hidden. It is not deleted and can be reactivated at any time." : $"\"{s.Title}\" will be visible on the site again with its published version.")">
+                  <input type="hidden" name="Version" value="@s.Version">
+                  <button class="p-btn p-btn--ghost p-btn--sm" type="submit">@(s.Active ? "Deactivate" : "Reactivate")</button>
+                </form>
+              }
+            </div>
+          </td>
+        </tr>
+      }
+      </tbody>
+    </table>
+  }
+</section>
+
+<section class="p-card p-new" id="new-page" aria-labelledby="new-page-title">
+  <div class="p-card__h"><h2 id="new-page-title">New page</h2></div>
+  <p class="p-hint">A new page always opens as a draft and stays off the site until you fill in the content and publish it. The home page and the fixed pages (About, Contact, Delivery and Damage, Showroom) are already in the list; a new page is either a free page or a shared section. Blog posts are not in this list, they are on the Blog screen.</p>
+  <form method="post" asp-page-handler="New" class="p-form" data-new-page data-confirmation data-confirmation-title="Create a new page?" data-confirmation-summary="It is created as a draft; no published page changes. If you copy another page, only a draft is written." novalidate>
+    <div class="p-row">
+      <div class="p-field">
+        <label for="new-type">What to create</label>
+        <select class="p-input p-select" id="new-type" name="New.Type" data-new-type>
+          <option value="free" selected="@(Model.New.Type != "shared")">Free page (gets its own address)</option>
+          <option value="shared" selected="@(Model.New.Type == "shared")">Shared section (embedded in other pages, has no address of its own)</option>
+        </select>
+      </div>
+      <div class="p-field">
+        <label for="new-title">Page name</label>
+        <input class="p-input" id="new-title" name="New.Title" value="@Model.New.Title" maxlength="@CommerceDb.ShortText" data-new-title help="Shown in the panel list and as the page title." empty="Cannot be saved." />
+      </div>
+    </div>
+    <div class="p-row">
+      <div class="p-field" data-new-slug-field>
+        <label for="new-slug">Page address</label>
+        <input class="p-input" id="new-slug" name="New.Slug" value="@Model.New.Slug" maxlength="@PageAddresses.MaxSlugLength" spellcheck="false" autocomplete="off" data-new-slug
+               help="Lowercase letters, digits and dashes, for example autumn-campaign opens at /autumn-campaign. If it changes later, the old address redirects to the new one." empty="Suggested from the page name." />
+      </div>
+      <div class="p-field" data-new-template-field>
+        <label for="new-template">Start from</label>
+        <select class="p-input p-select" id="new-template" name="New.Template" data-new-template>
+          @foreach (var (key, label) in PagesModel.Templates){<option value="@key" selected="@(Model.New.Template == key)">@label</option>}
+        </select>
+      </div>
+    </div>
+    <div class="p-field" data-new-source-field hidden>
+      <label for="new-source">Page to copy</label>
+      <select class="p-input p-select" id="new-source" name="New.SourcePageId" help="The draft (or the published version if there is no draft) of that page is copied into the draft of the new page; the source page does not change.">
+        <option value="">Choose</option>
+        @foreach (var (id, title) in Model.CopySources){<option value="@id" selected="@(Model.New.SourcePageId == id)">@title</option>}
+      </select>
+    </div>
+    <div class="p-field" data-new-shared-field hidden>
+      <label for="new-shared">Shared section type</label>
+      <select class="p-input p-select" id="new-shared" name="New.SharedType" help="A shared section is a page with a single section; you cannot change its type later.">
+        @foreach (var t in Model.SharedTypes){<option value="@t.Key" selected="@(Model.New.SharedType == t.Key)">@t.Label</option>}
+      </select>
+    </div>
+    <div><button class="p-btn p-btn--teal" type="submit">Create as draft</button></div>
+  </form>
+</section>
+<script src="~/js/panel-pages.js" asp-append-version="true" defer></script>

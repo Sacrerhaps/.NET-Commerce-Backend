@@ -1,0 +1,153 @@
+@page "/admin/media"
+@model MediaModel
+@using CommerceBackend.Web.Infrastructure
+@using CommerceBackend.Web.Shared
+@{
+    ViewData["Title"] = "Media"; ViewData["Kicker"] = "Catalog"; ViewData["Menu"] = "media";
+    ViewData["Sub"] = "Upload images (JPG, PNG, WebP), search, alt text, focus point and where each file is used. Files are never deleted from the panel.";
+    var tr = System.Globalization.CultureInfo.InvariantCulture;
+    var chips = new[]
+    {
+        ListAddress.Chip(Request, "status", null, "Library", Model.LibraryCount),
+        ListAddress.Chip(Request, "status", MediaModel.UnusedFilter, "Unused", Model.UnusedCount),
+        ListAddress.Chip(Request, "status", MediaModel.TrashFilter, "In trash", Model.TrashCount),
+    };
+    string Size(long b) => b >= 1024 * 1024 ? (b / 1024d / 1024d).ToString("0.#", tr) + " MB" : Math.Max(1, b / 1024).ToString("N0", tr) + " KB";
+    string Name(string? name, string hash) => string.IsNullOrWhiteSpace(name) ? hash[..12] : name;
+    var upload = new MediaUploadForm("Upload images",
+        "JPG, PNG or WebP; at most 25 MB and 60 megapixels per file. The same file is not uploaded twice.", Model.UploadClosed, null);
+}
+<link rel="stylesheet" href="~/css/panel-media.css" asp-append-version="true">
+<script src="~/js/panel-media.js" asp-append-version="true" defer></script>
+
+<partial name="_MediaUpload" model="upload" />
+
+@if (Model.Selected is { } m)
+{
+  var name = Name(m.OriginalName, m.Hash);
+  var focus = new FocusPicker("Form", "selected-focus", MediaPath.Webp(m.Hash, MediaPath.PreviewWidth), m.FocusX, m.FocusY, name);
+  <section class="p-card p-media-detail" id="selected" aria-labelledby="selected-title">
+    <div class="p-card__h">
+      <h2 id="selected-title">@name</h2>
+      <a class="p-btn p-btn--ghost p-btn--sm" href="@Model.SelectionAddress(null)">Close</a>
+    </div>
+    @if (m.Unused)
+    {
+      <div class="p-alert p-alert--bad" role="note">
+        <span>This media is in the trash: its files are not served on the site and are hidden in pickers.</span>
+        @if (Model.Admin)
+        {
+          <form method="post" asp-page-handler="BackFetch" asp-route-id="@m.Id" asp-all-route-data="Model.Rota()"
+                data-confirmation data-confirmation-title="Restore this media?" data-confirmation-summary="The files are moved back from the trash and become visible in the library again.">
+            <button class="p-btn p-btn--ghost p-btn--sm" type="submit">Restore</button>
+          </form>
+        }
+      </div>
+    }
+    <div class="p-media-detail__body">
+      <form method="post" asp-page-handler="Save" asp-route-id="@m.Id" asp-all-route-data="Model.Rota()" class="p-form p-media-detail__form">
+        <input type="hidden" name="Version" value="@Model.Version">
+        <partial name="_FocusPicker" model="focus" />
+        <div class="p-field">
+          <label for="Form_AltText">Alt text</label>
+          <input class="p-input" asp-for="Form.AltText" maxlength="512"
+                 help="Tells visitors who cannot see the image, and search engines, what it shows (e.g. walnut veneer executive desk, front view)."
+                 empty="For a product image the product's own alt text is used, then the product name.">
+        </div>
+        <div><button class="p-btn p-btn--teal" type="submit">Save</button></div>
+      </form>
+      <div class="p-media-detail__side">
+        <dl class="p-media-info">
+          <dt>Size</dt><dd>@m.Width.ToString("N0", tr) × @m.Height.ToString("N0", tr) pixels</dd>
+          <dt>File</dt><dd>@Size(m.Size) · @m.Type.Replace("image/", "", StringComparison.Ordinal).ToUpperInvariant()</dd>
+          <dt>Uploader</dt><dd>@(m.Uploader ?? "—") · @Clock.TurkeyClock(m.CreationDate).ToString("d MMM yyyy HH:mm", tr)</dd>
+          <dt>Number</dt><dd class="p-mono">#@m.Id · @m.Hash[..12]</dd>
+          <dt>Sizes</dt>
+          <dd class="p-media-info__links">
+            @foreach (var g in MediaPath.WebpWidths)
+            {
+              <a class="p-link" href="@MediaPath.Webp(m.Hash, g)" target="_blank" rel="noopener">@g WebP</a>
+            }
+            <a class="p-link" href="@MediaPath.Jpeg(m.Hash)" target="_blank" rel="noopener">@MediaPath.JpegWidth JPEG</a>
+          </dd>
+        </dl>
+        <h3 class="p-media-alt-title">Used in</h3>
+        @if (Model.Usages.Count == 0)
+        {
+          <p class="p-hint">Not used anywhere. @(m.Unused ? "" : $"An Admin can move it to the trash {MediaLibrary.UnusedDay} days after upload.")</p>
+        }
+        else
+        {
+          <ul class="p-media-usage">
+            @foreach (var k in Model.Usages)
+            {
+              <li><span class="p-tag">@k.Type</span> <a class="p-link" href="@k.Address">@k.Name</a></li>
+            }
+          </ul>
+        }
+        @if (Model.Admin && Model.SelectedTrashMovable)
+        {
+          <form method="post" asp-page-handler="TrashMove" asp-route-id="@m.Id" asp-all-route-data="Model.Rota()"
+                data-confirmation data-confirmation-title="Move to the trash?" data-confirmation-summary="@($"{name}: the files are moved to the trash folder and no longer served on the site. They can be restored from the In trash list.")">
+            <button class="p-btn p-btn--ghost p-btn--sm" type="submit">Move to trash</button>
+          </form>
+        }
+      </div>
+    </div>
+  </section>
+}
+
+<section class="p-card" aria-labelledby="library-title">
+  <div class="p-card__h p-media-parent">
+    <h2 id="library-title">Library</h2>
+    <form method="get" class="p-media-search" role="search">
+      @if (!string.IsNullOrEmpty(Model.Status)) {<input type="hidden" name="status" value="@Model.Status">}
+      <label class="p-sr" for="media-search">Search media</label>
+      <input class="p-input" id="media-search" type="search" name="search" value="@Model.Search" placeholder="File name, alt text or #number">
+      <button class="p-btn p-btn--ghost p-btn--sm" type="submit">Search</button>
+    </form>
+  </div>
+  <partial name="_FilterChips" model="chips" />
+  @if (Model.Status == MediaModel.UnusedFilter)
+  {
+    <p class="p-hint p-media-not">Files uploaded more than @MediaLibrary.UnusedDay days ago that are not used in any product, category cover or color sample. Only an Admin can move them to the trash.</p>
+    @if (Model.Admin && Model.UnusedCount > 0)
+    {
+      <form method="post" asp-page-handler="AllTrashMove" class="p-media-not"
+            data-confirmation data-confirmation-title="Move all to the trash?" data-confirmation-summary="@($"The files of {Model.UnusedCount} media items are moved to the trash folder and no longer served on the site. They can be restored one by one from the In trash list.")">
+        <button class="p-btn p-btn--ghost p-btn--sm" type="submit">Move all to trash (@Model.UnusedCount)</button>
+      </form>
+    }
+  }
+  else if (Model.Status == MediaModel.TrashFilter)
+  {
+    <p class="p-hint p-media-not">Files in the trash are not served on the site but are not deleted. An Admin can restore them; uploading the same file again also brings it back to the library.</p>
+  }
+
+  @if (Model.List.Info.Total == 0)
+  {
+    <p class="p-hint p-media-empty">@(string.IsNullOrWhiteSpace(Model.Search) ? "No media in this list." : "No media matches the search.")</p>
+  }
+  else
+  {
+    <ul class="p-media-grid">
+      @foreach (var s in Model.List.Items)
+      {
+        var name = Name(s.OriginalName, s.Hash);
+        var selected = Model.Selected?.Id == s.Id;
+        <li class="p-media-card@(selected ? " is-on" : "")">
+          <a href="@Model.SelectionAddress(s.Id)#selected" aria-current="@(selected ? "true" : null)">
+            <span class="p-media-card__image"><img src="@MediaPath.Webp(s.Hash, MediaPath.SmallWidth)" alt="@(s.AltText ?? name)" loading="lazy"></span>
+            <span class="p-media-card__name">@name</span>
+            <span class="p-media-card__info p-mono">@s.Width × @s.Height · @Size(s.Size)</span>
+            @if (s.InTrash) {<span class="p-tag p-tag--bad">In trash</span>}
+            else if (s.Usage == 0) {<span class="p-tag p-tag--warn">Unused</span>}
+            else {<span class="p-tag p-tag--ok">@s.Usage uses</span>}
+            @if (string.IsNullOrWhiteSpace(s.AltText)) {<span class="p-tag">No alt text</span>}
+          </a>
+        </li>
+      }
+    </ul>
+  }
+  <partial name="_Pagination" model="Model.List.Info" />
+</section>

@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="CommerceBackend.Seed/CommerceBackend.Seed.csproj" />
+  <Project Path="CommerceBackend.Tests/CommerceBackend.Tests.csproj" />
+  <Project Path="CommerceBackend.Web/CommerceBackend.Web.csproj" />
+</Solution>

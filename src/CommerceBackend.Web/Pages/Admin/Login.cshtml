@@ -1,0 +1,17 @@
+@page "/admin/login"
+@model CommerceBackend.Web.Pages.Admin.LoginModel
+@{ Layout = "_LoginLayout"; ViewData["Title"] = "Sign in"; }
+@if (Model.Determined)
+{
+  <p class="p-alert p-alert--ok">Your password is set. Sign in with your new password.</p>
+}
+@if (Model.Error is not null)
+{
+  <p class="p-alert p-alert--bad" role="alert">@Model.Error</p>
+}
+<form method="post" asp-route-returnUrl="@Model.ReturnUrl" class="p-form" novalidate>
+  <div class="p-field"><label for="email">Email</label><input id="email" class="p-input" type="email" name="Form.Email" value="@Model.Form.Email" autocomplete="username" maxlength="256" autofocus></div>
+  <div class="p-field"><label for="password">Password</label><input id="password" class="p-input" type="password" name="Form.Password" autocomplete="current-password"></div>
+  <button class="p-btn p-btn--teal" type="submit">Sign in</button>
+</form>
+<p class="p-hint"><a class="p-link" href="/admin/forgot-password">Forgot password</a></p>

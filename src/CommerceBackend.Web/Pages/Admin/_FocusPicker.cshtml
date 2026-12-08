@@ -1,0 +1,40 @@
+@model CommerceBackend.Web.Pages.Admin.FocusPicker
+@using CommerceBackend.Web.Infrastructure
+@using CommerceBackend.Web.Pages.Admin
+@* Focus point picker: click on the image (or type the horizontal/vertical fields); the square, 4:5 and 3:2 crop previews
+   update immediately. Fields are in the range 0 to 1, sent with a dot as the decimal separator; the server checks again with MediaUpload.FocusResolve.
+   If JavaScript is off the fields are typed by hand and the preview updates after saving. *@
+@{
+    var position = MediaPath.ObjectPosition(Model.X, Model.Y);
+    var x = MediaUpload.FocusText(Model.X);
+    var y = MediaUpload.FocusText(Model.Y);
+    var left = (Model.X * 100).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+    var parent = (Model.Y * 100).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+}
+<div class="p-focus" data-focus>
+  <div class="p-focus__stage">
+    <img src="@Model.Image" alt="Focus point selection: @Model.Name" loading="lazy" data-focus-image>
+    <span class="p-focus__marker" style="left:@(left)%;top:@(parent)%" aria-hidden="true" data-focus-marker></span>
+  </div>
+  <div class="p-focus__side">
+    <p class="p-hint">Click the image to choose the important point. It stays visible in the cropped views on the site.</p>
+    <div class="p-focus__previews" role="group" aria-label="Crop previews">
+      <figure><span class="p-focus__box p-focus__box--square"><img src="@Model.Image" alt="" loading="lazy" style="object-position:@position" data-focus-preview></span><figcaption class="p-mono">Square</figcaption></figure>
+      <figure><span class="p-focus__box p-focus__box--vertical"><img src="@Model.Image" alt="" loading="lazy" style="object-position:@position" data-focus-preview></span><figcaption class="p-mono">4:5</figcaption></figure>
+      <figure><span class="p-focus__box p-focus__box--horizontal"><img src="@Model.Image" alt="" loading="lazy" style="object-position:@position" data-focus-preview></span><figcaption class="p-mono">3:2</figcaption></figure>
+    </div>
+    <div class="p-focus__fields">
+      <div class="p-field">
+        <label for="@(Model.Identity)-x">Horizontal (0 left, 1 right)</label>
+        <input class="p-input" id="@(Model.Identity)-x" type="number" inputmode="decimal" min="0" max="1" step="any"
+               name="@(Model.Prefix).FocusX" value="@x" data-focus-x>
+      </div>
+      <div class="p-field">
+        <label for="@(Model.Identity)-y">Vertical (0 top, 1 bottom)</label>
+        <input class="p-input" id="@(Model.Identity)-y" type="number" inputmode="decimal" min="0" max="1" step="any"
+               name="@(Model.Prefix).FocusY" value="@y" data-focus-y>
+      </div>
+      <button class="p-btn p-btn--ghost p-btn--sm" type="button" data-focus-center hidden>Reset to center</button>
+    </div>
+  </div>
+</div>

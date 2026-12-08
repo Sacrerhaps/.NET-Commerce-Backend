@@ -1,0 +1,135 @@
+@page "/admin/products/{id:int}/images"
+@model ImagesModel
+@using CommerceBackend.Web.Infrastructure
+@using CommerceBackend.Web.Pages.Admin
+@{
+    ViewData["Title"] = Model.Title!.Name; ViewData["Kicker"] = "Product edit · Images"; ViewData["Menu"] = "product";
+    var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+    var upload = new MediaUploadForm("Add images",
+        "JPG, PNG or WebP, at most 25 MB per file. Uploaded images are added to the end of the list and also go into the media library.",
+        Model.UploadClosed, Model.Version);
+    var pickerAddress = "?media=1#media-picker";
+}
+<partial name="_ProductTabs" model="Model" />
+<link rel="stylesheet" href="~/css/panel-media.css" asp-append-version="true">
+<script src="~/js/panel-media.js" asp-append-version="true" defer></script>
+
+<form method="post" asp-page-handler="Save" class="p-card p-form p-images" id="image-form">
+  <div class="p-card__h">
+    <h2>Images <span class="p-mono">@Model.List.Count</span></h2>
+    <span class="p-hint">The first image is the cover; change the order by dragging the handle or with the arrows.</span>
+  </div>
+  <input type="hidden" name="Version" value="@Model.Version">
+  @if (Model.List.Count == 0)
+  {
+    <p class="p-hint">This product has no images. A product without images cannot be published; upload below or pick from the library.</p>
+  }
+  else
+  {
+    <ol class="p-sort p-image-list" data-sort aria-label="Product images">
+      @for (var i = 0; i < Model.List.Count; i++)
+      {
+        var g = Model.List[i];
+        var name = g.OriginalName ?? System.IO.Path.GetFileName(g.Path);
+        var focus = g.Hash is null ? null : new FocusPicker($"Images[{i}]", $"focus-{g.Id}", MediaPath.Webp(g.Hash, MediaPath.PreviewWidth), g.FocusX, g.FocusY, name);
+        <li class="p-sort__item p-image" data-sort-item data-sort-name="@name">
+          <button type="button" class="p-sort__hold" data-sort-handle aria-label="Move: @name">⋮⋮</button>
+          <span class="p-image__no p-mono" data-sort-no>@(i + 1)</span>
+          <img class="p-image__small" src="@g.Small" alt="" loading="lazy" style="@(g.Hash is null ? null : "object-position:" + MediaPath.ObjectPosition(g.FocusX, g.FocusY))">
+          <div class="p-image__fields">
+            <div class="p-image__parent">
+              <b class="p-image__name">@name</b>
+              <span class="p-tag p-tag--teal p-image__cover">Cover</span>
+              @if (g.Hash is null) {<span class="p-tag">Old image</span>}
+              else if (g.Width is int w && g.Height is int h) {<span class="p-mono">@w × @h</span>}
+            </div>
+            <input type="hidden" name="Order" value="@g.Id">
+            <input type="hidden" name="Images[@i].Id" value="@g.Id">
+            <div class="p-field">
+              <label for="alt-@g.Id">Alt text</label>
+              <input class="p-input" id="alt-@g.Id" name="Images[@i].AltText" value="@g.AltText" maxlength="512"
+                     placeholder="@Model.DefaultAlt(g, i + 1)"
+                     empty="The media alt text is used, and if that is empty the product name (shown faded)." />
+            </div>
+            @if (g.Hash is not null)
+            {
+              <details class="p-image__focus">
+                <summary>Focus point <span class="p-mono">@MediaPath.ObjectPosition(g.FocusX, g.FocusY)</span></summary>
+                <input type="hidden" name="Images[@i].FocusXFirst" value="@MediaUpload.FocusText(g.FocusX)">
+                <input type="hidden" name="Images[@i].FocusYFirst" value="@MediaUpload.FocusText(g.FocusY)">
+                <input type="hidden" name="Images[@i].MediaVersion" value="@g.MediaVersion">
+                <partial name="_FocusPicker" model="focus" />
+                <p class="p-hint">The focus point belongs to the image itself: it applies everywhere this image is used.</p>
+              </details>
+            }
+            else
+            {
+              <p class="p-hint">This image is not in the media library, so no focus point can be set. Upload the same photo and remove this one to enable it.</p>
+            }
+          </div>
+          <span class="p-sort__buttons">
+            <button type="button" data-sort-up aria-label="Move up: @name">↑</button>
+            <button type="button" data-sort-down aria-label="Move down: @name">↓</button>
+          </span>
+          <button class="p-btn p-btn--ghost p-btn--sm p-image__remove" type="submit" form="image-remove" name="ImageId" value="@g.Id"
+                  aria-label="Remove: @name">Remove</button>
+        </li>
+      }
+    </ol>
+    <div class="p-image-save"><button class="p-btn p-btn--teal" type="submit">Save</button></div>
+  }
+</form>
+<form method="post" asp-page-handler="Remove" id="image-remove" hidden data-confirmation data-confirmation-title="Remove this image from the product?" data-confirmation-summary="The image is removed from this product. To undo it you have to add it again.">
+  <input type="hidden" name="Version" value="@Model.Version">
+</form>
+
+<partial name="_MediaUpload" model="upload" />
+
+<section class="p-card p-media-picker" id="media-picker" aria-labelledby="media-picker-title">
+  <div class="p-card__h">
+    <h2 id="media-picker-title">Pick from media library</h2>
+    @if (!Model.PickerOpen) {<a class="p-btn p-btn--ghost p-btn--sm" href="@pickerAddress">Open library</a>}
+  </div>
+  @if (Model.Picker is { } picker)
+  {
+    <form method="get" class="p-media-search" role="search" action="#media-picker">
+      <input type="hidden" name="media" value="1">
+      <label class="p-sr" for="picker-search">Search library</label>
+      <input class="p-input" id="picker-search" type="search" name="search" value="@Model.Search" placeholder="File name, alt text or #number">
+      <button class="p-btn p-btn--ghost p-btn--sm" type="submit">Search</button>
+    </form>
+    @if (picker.Info.Total == 0)
+    {
+      <p class="p-hint p-media-empty">@(string.IsNullOrWhiteSpace(Model.Search) ? "The library has no images; upload above." : "No images match the search.")</p>
+    }
+    else
+    {
+      <form method="post" asp-page-handler="Bind">
+        <input type="hidden" name="Version" value="@Model.Version">
+        <ul class="p-media-grid p-media-grid--picker">
+          @foreach (var s in picker.Items)
+          {
+            var linked = Model.LinkedMedia.Contains(s.Id);
+            var sad = string.IsNullOrWhiteSpace(s.OriginalName) ? s.Hash[..12] : s.OriginalName;
+            <li class="p-media-card@(linked ? " is-linked" : "")">
+              <label>
+                <span class="p-media-card__image"><img src="@MediaPath.Webp(s.Hash, MediaPath.SmallWidth)" alt="@(s.AltText ?? sad)" loading="lazy" style="object-position:@MediaPath.ObjectPosition(s.FocusX, s.FocusY)"></span>
+                <span class="p-media-card__select">
+                  <input type="checkbox" class="p-check" name="MediaIds" value="@s.Id" disabled="@linked">
+                  <span class="p-media-card__name">@sad</span>
+                </span>
+                @if (linked) {<span class="p-tag p-tag--ok">On this product</span>}
+              </label>
+            </li>
+          }
+        </ul>
+        <div class="p-image-save"><button class="p-btn p-btn--teal" type="submit">Add selected</button></div>
+      </form>
+      <partial name="_Pagination" model="picker.Info" />
+    }
+  }
+  else
+  {
+    <p class="p-hint">To use an image you uploaded earlier, open the library. The same image can be used on several products.</p>
+  }
+</section>

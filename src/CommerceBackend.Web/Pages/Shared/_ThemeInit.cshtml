@@ -1,0 +1,10 @@
+@*
+  Theme start-up (inside head, synchronous: runs before the first paint, so the page does not flash light and then switch to dark). Order: ?theme= (preview and
+  screenshots), saved choice (commerceTheme; written by the buttons in the storefront and the panel), otherwise the system dark preference on the storefront
+  (prefers-color-scheme). A saved choice always beats the system; if storage is unavailable (private window) the system preference applies.
+  The admin panel and the sign-in page do not follow the system (their layouts set ViewData["ThemeSystem"] = false): the panel is dark only with a saved choice.
+*@
+@{
+    var system = ViewData["ThemeSystem"] is not false;
+}
+<script>(function(){var t=null;try{t=localStorage.getItem('commerceTheme');}catch(e){}var p=(location.search.match(/[?&]theme=(dark|light)/)||[])[1];if(p)t=p;@if (system){<text>if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)t='dark';</text>}if(t==='dark')document.documentElement.setAttribute('data-theme','dark');})();</script>

@@ -1,0 +1,93 @@
+using System.Collections.Frozen;
+
+namespace CommerceBackend.Web.Data;
+
+/// <summary>
+/// Human-readable field names (for form error messages). A field not in the list is shown under its own name; when a new field
+/// is added, add its label here too.
+/// </summary>
+public static class FieldLabels
+{
+    static readonly FrozenDictionary<string, string> labels = new Dictionary<string, string>
+    {
+        ["Name"] = "Name",
+        ["Slug"] = "Address (slug)",
+        ["Marka"] = "Brand",
+        ["ManufacturerCode"] = "Manufacturer code",
+        ["ShortDescription"] = "Short description",
+        ["Description"] = "Description",
+        ["Login"] = "Intro text",
+        ["SalesType"] = "Sales type",
+        ["ShippingClass"] = "Shipping class",
+        ["WithdrawalException"] = "Withdrawal exception",
+        ["ExceptionJustification"] = "Exception justification",
+        ["WarrantyDurationMonth"] = "Warranty duration (month)",
+        ["IsBundle"] = "Is bundle",
+        ["Active"] = "Published / active",
+        ["Temporary"] = "Temporary",
+        ["MetaTitle"] = "Meta title",
+        ["MetaDescription"] = "Meta description",
+        ["StockCode"] = "Stock code",
+        ["Dimension"] = "Dimension",
+        ["GrossPrice"] = "Price (VAT included)",
+        ["VatRate"] = "VAT rate",
+        ["StockCount"] = "Stock count",
+        ["StockStatus"] = "Stock status",
+        ["DeadlineDay"] = "Deadline (day)",
+        ["Order"] = "Order",
+        ["Primary"] = "Primary category",
+        ["ParentId"] = "Parent category",
+        ["CoverMediaId"] = "Cover image",
+        ["Path"] = "Image path",
+        ["MediaId"] = "Media",
+        ["AltText"] = "Alt text",
+        ["FocusX"] = "Focus (horizontal)",
+        ["FocusY"] = "Focus (vertical)",
+        ["Unused"] = "In trash",
+        ["SwatchCode"] = "Swatch code",
+        ["Code"] = "Color (hex)",
+        ["ImagePath"] = "Sample image",
+        ["Required"] = "Required",
+        ["Default"] = "Default",
+        ["PriceDifference"] = "Price difference",
+        ["Quantity"] = "Quantity",
+        ["PriceEffect"] = "Price effect",
+        ["ColorGroupId"] = "Swatch group",
+        ["ColorId"] = "Color",
+        ["PartProductId"] = "Part product",
+        ["BundleProductId"] = "Bundle product",
+        ["OldPath"] = "Old address",
+        ["NewPath"] = "New address",
+        ["Value"] = "Value",
+        ["Not"] = "Note",
+        // Site content
+        ["Key"] = "Key",
+        ["Type"] = "Type",
+        ["Title"] = "Title",
+        ["ShareImage"] = "Share image",
+        ["PublicationDate"] = "Publication date",
+        ["Summary"] = "Summary",
+        ["CoverImage"] = "Cover image",
+        ["Author"] = "Author",
+        ["PublishedVersionId"] = "Published version",
+        ["DraftVersionId"] = "Draft version",
+        ["SectionsJson"] = "Sections",
+        ["SchemaVersion"] = "Schema version",
+        ["Performer"] = "Performer",
+        ["Date"] = "Date",
+        ["Position"] = "Position",
+        ["Label"] = "Label",
+        ["TargetType"] = "Target type",
+        ["TargetId"] = "Target",
+        ["Url"] = "Address",
+        ["NewTab"] = "Open in new tab",
+        ["MenuId"] = "Menu",
+        ["Content"] = "Content",
+        ["VersionNote"] = "Version note",
+        ["EffectiveDate"] = "Effective date",
+        ["BasicVersion"] = "Base version",
+        ["Version"] = "Version",
+    }.ToFrozenDictionary(StringComparer.Ordinal);
+
+    public static string Label(string field) => labels.GetValueOrDefault(field) ?? field;
+}

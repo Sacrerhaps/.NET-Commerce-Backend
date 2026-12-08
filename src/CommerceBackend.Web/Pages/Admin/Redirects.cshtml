@@ -1,0 +1,272 @@
+@page "/admin/redirects"
+@model RedirectsModel
+@using CommerceBackend.Web.Infrastructure
+@using CommerceBackend.Web.Infrastructure.Content
+@using CommerceBackend.Web.Infrastructure.Panel
+@using CommerceBackend.Web.Data
+@{
+    ViewData["Title"] = "Redirects"; ViewData["Kicker"] = "Site";  ViewData["Menu"] = "redirects";
+    ViewData["Sub"] = "Redirect old addresses to new ones (301), see the addresses visitors could not find and redirect them with one click, or upload a list as CSV. A record takes effect on the site immediately.";
+    var tab = Model.ActiveTab;
+    var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+    var filter = Model.SourceFilter ?? "";
+    var now = Model.Numbers;
+    FilterChip[] sourceChips = [
+        ListAddress.Chip(Request, "source", null, "All", now["all"]),
+        ListAddress.Chip(Request, "source", "approved", "Approved mapping", now["approved"]),
+        ListAddress.Chip(Request, "source", "manual", "Manual", now["manual"]),
+        ListAddress.Chip(Request, "source", "slug", "Address change", now["slug"]),
+    ];
+    FilterChip[] statusChips = [
+        ListAddress.Chip(Request, "status", "inactive", "Inactive", now["inactive"]),
+        ListAddress.Chip(Request, "status", "active", "Active"),
+    ];
+}
+<link rel="stylesheet" href="~/css/panel-redirect.css" asp-append-version="true">
+
+<div class="p-tabs" role="tablist" aria-label="Redirect sections">
+  <a class="p-tab@(tab == "list" ? " is-on" : "")" href="/admin/redirects" aria-current="@(tab == "list" ? "page" : null)">Redirects <span class="p-mono">@now["all"]</span></a>
+  <a class="p-tab@(tab == "404" ? " is-on" : "")" href="/admin/redirects?tab=404" aria-current="@(tab == "404" ? "page" : null)">Unmatched addresses <span class="p-mono">@Model.NotFound30Day</span></a>
+  <a class="p-tab@(tab == "csv" ? " is-on" : "")" href="/admin/redirects?tab=csv" aria-current="@(tab == "csv" ? "page" : null)">CSV upload</a>
+</div>
+
+@if (Model.TestResult is { } t && Model.TestRowId is null)
+{
+  <div class="p-alert @(t.Code == 404 ? "p-alert--warning" : "p-alert--ok")" role="status">
+    <span><b>Target: @Model.TestLabel</b> → status code <b>@t.Code</b>. @t.Description</span>
+  </div>
+  @if (Model.TestRuleError is { } kh)
+  {
+    <p class="p-alert p-alert--bad" role="alert">It would be rejected if saved: @kh</p>
+  }
+}
+
+@if (tab == "list")
+{
+  <section class="p-card p-new" id="new-redirect" aria-labelledby="new-direction-title">
+    <div class="p-card__h"><h2 id="new-direction-title">Add redirect</h2></div>
+    <p class="p-hint">The old address takes the visitor to the new address. The new address must be inside this site. Redirects from a page that is open on the site today, redirects that create a loop or chain, and external domains are not accepted.</p>
+    <form method="post" asp-page-handler="Add" class="p-form" id="new-redirect-form" novalidate>
+      <div class="p-row">
+        <div class="p-field">
+          <label for="y-old">Old address</label>
+          <input class="p-input" id="y-old" name="New.OldPath" value="@Model.New.OldPath" spellcheck="false" autocomplete="off" placeholder="/u/old-product-name or /old-page/?x=1" help="A path or a full address; letter case and a trailing / do not matter. If you write a query string, only requests with that query are redirected." empty="Cannot be saved." autofocus="@(Model.OldOnFill is null ? null : "")" />
+        </div>
+        <div class="p-field">
+          <label for="y-new">New address</label>
+          <input class="p-input" id="y-new" name="New.NewPath" value="@Model.New.NewPath" spellcheck="false" autocomplete="off" placeholder="/products/manager-chairs" help="A site path starting with '/'." empty="Cannot be saved." />
+        </div>
+      </div>
+      <div class="p-row">
+        <div class="p-field">
+          <label for="y-code">Status code</label>
+          <select class="p-input p-select" id="y-code" name="New.Code" help="301: moved permanently (search engines switch to the new address). 302/307: temporary." empty="301 is used.">
+            @foreach (var k in new[] { 301, 302, 307, 308 }){<option value="@k" selected="@(Model.New.Code == k)">@(k == 301 ? "301 · Moved permanently (suggested)" : k == 302 ? "302 · Temporary" : k == 307 ? "307 · Temporary (method preserved)" : "308 · Permanent (method preserved)")</option>}
+          </select>
+        </div>
+        <div class="p-field">
+          <label for="y-not">Note</label>
+          <input class="p-input" id="y-not" name="New.Not" value="@Model.New.Not" maxlength="1000" autocomplete="off" help="Why it was added (visible only in the panel)." empty="No note is written." />
+        </div>
+      </div>
+      <div class="p-acts">
+        <button class="p-btn p-btn--teal" type="submit">Add redirect</button>
+        <button class="p-btn p-btn--ghost" type="submit" asp-page-handler="Test" formnovalidate>Test the target</button>
+      </div>
+    </form>
+  </section>
+
+  <form method="get" class="p-direction-search" role="search">
+    @if (!string.IsNullOrEmpty(Model.SourceFilter)){<input type="hidden" name="source" value="@Model.SourceFilter">}
+    @if (!string.IsNullOrEmpty(Model.StatusFilter)){<input type="hidden" name="status" value="@Model.StatusFilter">}
+    <input class="p-input" type="search" name="search" value="@Model.Search" placeholder="Search old or new address" aria-label="Search redirects" autocomplete="off">
+    <button class="p-btn p-btn--ghost p-btn--sm" type="submit">Search</button>
+  </form>
+  <partial name="_FilterChips" model="sourceChips" />
+  <partial name="_FilterChips" model="statusChips" />
+
+  <section class="p-card">
+    @if (Model.List is null || Model.List.Items.Count == 0)
+    {
+      <p class="p-hint">No redirect matches this filter.</p>
+    }
+    else
+    {
+      <table class="p-table">
+        <thead><tr><th>Old address</th><th>New address</th><th>Code</th><th>Source</th><th>Status</th><th>Last change</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var y in Model.List.Items)
+        {
+          <tr class="@(y.Active ? null : "is-inactive")">
+            <td data-label="Old address"><code class="p-path">@y.Old</code>@if (y.Not is { Length: > 0 } nt){<br /><small class="p-hint">@(nt.Length > 140 ? nt[..140] + "…" : nt)</small>}</td>
+            <td data-label="New address"><code class="p-path">@y.NewPath</code></td>
+            <td data-label="Code">@y.Code</td>
+            <td data-label="Source">@if (y.Approved){<span class="p-tag p-tag--teal" title="Approved mapping from the old site crawl: changing it needs Admin and a justification">Approved mapping</span>}else{<span class="p-tag">@RedirectRules.SourceName(y.Source)</span>}</td>
+            <td data-label="Status">@if (y.Active){<span class="p-tag p-tag--ok">Active</span>}else{<span class="p-tag p-tag--bad">Inactive</span>}</td>
+            <td data-label="Last change">@RedirectsModel.Time(y.Update)</td>
+            <td>
+              <div class="p-acts">
+                <form method="post" asp-page-handler="RowTest" asp-route-id="@y.Id"><button class="p-btn p-btn--ghost p-btn--sm" type="submit">Test</button></form>
+                @if (!y.Approved || Model.Admin)
+                {
+                  <a class="p-btn p-btn--ghost p-btn--sm" href="#edit-@y.Id" data-open="edit-@y.Id">Edit</a>
+                }
+                else
+                {
+                  <span class="p-hint" title="Approved mapping: only an Admin can change it, with a justification">Locked</span>
+                }
+              </div>
+              @if (Model.TestRowId == y.Id && Model.TestResult is { } st)
+              {
+                <p class="p-alert @(st.Code == 404 ? "p-alert--warning" : "p-alert--ok")" role="status">Target → status code <b>@st.Code</b>. @st.Description</p>
+              }
+              @if (!y.Approved || Model.Admin)
+              {
+              <details class="p-direction-edit" id="edit-@y.Id">
+                <summary class="p-sr">Edit</summary>
+                <form method="post" asp-page-handler="Edit" asp-route-id="@y.Id" class="p-form" novalidate>
+                  <input type="hidden" name="Version" value="@y.Version">
+                  <div class="p-field">
+                    <label for="d-new-@y.Id">New address</label>
+                    <input class="p-input" id="d-new-@y.Id" name="Edit.NewPath" value="@y.NewPath" spellcheck="false" autocomplete="off" />
+                  </div>
+                  <div class="p-row">
+                    <div class="p-field">
+                      <label for="d-code-@y.Id">Status code</label>
+                      <select class="p-input p-select" id="d-code-@y.Id" name="Edit.Code">
+                        @foreach (var k in new[] { 301, 302, 307, 308 }){<option value="@k" selected="@(y.Code == k)">@k</option>}
+                      </select>
+                    </div>
+                    <label class="p-roles"><input class="p-check" type="checkbox" name="Edit.Active" value="true" checked="@y.Active"> Active (if you turn it off the address is not redirected; the row is not deleted)<input type="hidden" name="Edit.Active" value="false"></label>
+                  </div>
+                  <div class="p-field">
+                    <label for="d-not-@y.Id">Note</label>
+                    <input class="p-input" id="d-not-@y.Id" name="Edit.Not" value="@(y.Approved ? null : y.Not)" maxlength="1000" autocomplete="off" />
+                  </div>
+                  @if (y.Approved)
+                  {
+                    <div class="p-field">
+                      <label for="d-justification-@y.Id">Justification (required)</label>
+                      <input class="p-input" id="d-justification-@y.Id" name="Edit.Justification" maxlength="500" autocomplete="off" help="Approved mapping row: the reason for the change is written to the note (the 301 publication day is locked)." empty="Cannot be saved." />
+                    </div>
+                  }
+                  <div class="p-acts">
+                    <button class="p-btn p-btn--teal p-btn--sm" type="submit">Save</button>
+                  </div>
+                </form>
+                <form method="post" asp-page-handler="Status" asp-route-id="@y.Id" asp-route-active="@(y.Active ? "false" : "true")" class="p-form"
+                      data-confirmation data-confirmation-title="@(y.Active ? "Deactivate this redirect?" : "Reactivate this redirect?")"
+                      data-confirmation-summary="@(y.Active ? $"{y.Old} will no longer be redirected; the address returns 404. The row is not deleted and can be reactivated." : $"{y.Old} will redirect to {y.NewPath} again.")">
+                  <input type="hidden" name="Version" value="@y.Version">
+                  @if (y.Approved)
+                  {
+                    <div class="p-field">
+                      <label for="d-g2-@y.Id">Justification (required)</label>
+                      <input class="p-input" id="d-g2-@y.Id" name="Edit.Justification" maxlength="500" autocomplete="off" />
+                    </div>
+                  }
+                  <button class="p-btn p-btn--ghost p-btn--sm" type="submit">@(y.Active ? "Deactivate" : "Reactivate")</button>
+                </form>
+              </details>
+              }
+            </td>
+          </tr>
+        }
+        </tbody>
+      </table>
+      <partial name="_Pagination" model="Model.List.Info" />
+    }
+  </section>
+}
+else if (tab == "404")
+{
+  var ignored = filter == "ignored";
+  <div class="p-chips" role="group" aria-label="Filter">
+    <a class="p-chip@(ignored ? "" : " is-on")" href="/admin/redirects?tab=404">List</a>
+    <a class="p-chip@(ignored ? " is-on" : "")" href="/admin/redirects?tab=404&source=ignored">Ignored</a>
+  </div>
+  <section class="p-card">
+    <p class="p-hint">Addresses visitors could not find in the last 30 days, most requested first. "Redirect" fills the redirect form with this address. Search engine bots, crawlers, malware requests such as <code>.php</code>, <code>wp-*</code>, <code>.env</code>, images and scripts are not counted; each source can add only a limited number of records per minute.</p>
+    @if (Model.UnmatchedUrls is null || Model.UnmatchedUrls.Items.Count == 0)
+    {
+      <p class="p-hint">@(ignored ? "No ignored addresses." : "No 404 recorded in the last 30 days. Addresses visitors could not find accumulate here once the site is live.")</p>
+    }
+    else
+    {
+      <table class="p-table">
+        <thead><tr><th>Address</th><th>Times</th><th>First seen</th><th>Last seen</th><th>Last source page</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var b in Model.UnmatchedUrls.Items)
+        {
+          <tr>
+            <td data-label="Address"><code class="p-path">@b.Path</code>@if (b.RedirectVar){<br /><span class="p-tag p-tag--ok">Has redirect</span>}</td>
+            <td data-label="Times" class="p-num">@b.Number.ToString("N0", tr)</td>
+            <td data-label="First seen">@RedirectsModel.Time(b.FirstSeen)</td>
+            <td data-label="Last seen">@RedirectsModel.Time(b.LastSeen)</td>
+            <td data-label="Last source page">@(b.LastSource ?? "-")</td>
+            <td>
+              <div class="p-acts">
+                @if (!b.RedirectVar && !b.Ignore)
+                {
+                  <a class="p-btn p-btn--teal p-btn--sm" href="/admin/redirects?old=@Uri.EscapeDataString(b.Path)#new-redirect">Redirect</a>
+                }
+                <form method="post" asp-page-handler="Ignore" asp-route-addressId="@b.Id" asp-route-ignore="@(b.Ignore ? "false" : "true")">
+                  <button class="p-btn p-btn--ghost p-btn--sm" type="submit">@(b.Ignore ? "Put back in the list" : "Ignore")</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        }
+        </tbody>
+      </table>
+      <partial name="_Pagination" model="Model.UnmatchedUrls.Info" />
+    }
+  </section>
+}
+else
+{
+  <section class="p-card" id="csv">
+    <div class="p-card__h"><h2>CSV upload</h2></div>
+    <p class="p-hint">Choose the file and <b>preview</b> it first: you see how many rows will be added or updated and why rows are rejected; nothing is written until you confirm. An upload can be run again (the same file a second time changes nothing). UTF-8, first row is the header.</p>
+    <form method="post" asp-page-handler="CsvPreview" enctype="multipart/form-data" class="p-form" novalidate>
+      <fieldset class="p-csv-mod">
+        <legend>File type</legend>
+        <label class="p-roles"><input type="radio" name="CsvMode" value="address" checked> Old to new address list <span class="p-hint">(header: <code>old_path,new_path,code,source</code>; code and source may be empty)</span></label>
+      </fieldset>
+      <div class="p-field">
+        <label for="csv-file">CSV file</label>
+        <input class="p-input" type="file" id="csv-file" name="UploadedFile" accept=".csv,text/csv,text/plain" />
+        <p class="p-hint">At most 2 MB. @(Model.Admin ? "" : "Approved mapping rows (source Live scan, Wayback, Search Console) and rows that change an approved row can only be uploaded by an Admin.")</p>
+      </div>
+      <div><button class="p-btn p-btn--teal" type="submit">Preview</button></div>
+    </form>
+
+    @if (Model.Csv is { } c && Model.CsvText is not null)
+    {
+      <h3 class="p-alt-title">Preview</h3>
+      <div class="p-stat-row">
+        <span class="p-tag">@c.Row rows</span>
+        @if (c.Mod == "address"){<span class="p-tag p-tag--ok">@c.Toadd to add</span><span class="p-tag p-tag--teal">@c.ToUpdate to update</span><span class="p-tag">@c.Unchanged unchanged</span>}
+        <span class="p-tag @(c.Issues.Count > 0 ? "p-tag--bad" : "")">@c.Issues.Count issues</span>
+      </div>
+      @foreach (var u in c.Warnings){<p class="p-hint">@u</p>}
+      @if (c.Issues.Count > 0)
+      {
+        <p class="p-alert p-alert--warning" role="status">@(c.Mod == "address" ? "The rows below are rejected and not written; the rest are written." : "The mapping is not written until the issues below are fixed.")</p>
+        <ul class="p-csv-issue">
+          @foreach (var s in c.Issues.Take(40)){<li>@s</li>}
+          @if (c.Issues.Count > 40){<li>… @(c.Issues.Count - 40) more issues</li>}
+        </ul>
+      }
+      @if (c.Applicable)
+      {
+        <form method="post" asp-page-handler="CsvApply" class="p-form" data-confirmation data-confirmation-title="Upload the CSV?"
+              data-confirmation-summary="@(c.Mod == "address" ? $"{c.Toadd} redirects to add, {c.ToUpdate} to update; {c.Issues.Count} rows will be rejected and skipped. Everything is written in a single transaction." : "Approved mapping rows are written. Everything is written in a single transaction.")">
+          <input type="hidden" name="CsvMode" value="@c.Mod">
+          <textarea name="CsvText" hidden>@Model.CsvText</textarea>
+          <div><button class="p-btn p-btn--teal" type="submit">Apply upload</button></div>
+        </form>
+      }
+    }
+  </section>
+}

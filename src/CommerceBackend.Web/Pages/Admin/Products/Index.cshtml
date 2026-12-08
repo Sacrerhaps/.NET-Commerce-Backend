@@ -1,0 +1,165 @@
+@page "/admin/products"
+@model ProductListModel
+@using CommerceBackend.Web.Shared
+@{
+    ViewData["Title"] = "Products"; ViewData["Kicker"] = "Catalog"; ViewData["Menu"] = "product";
+    ViewData["Sub"] = "The whole catalog, including inactive and temporary products. Select rows, or send everything that matches the filter to a bulk operation.";
+    var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR"); // Turkish number grouping
+    var en = System.Globalization.CultureInfo.InvariantCulture;
+    var f = Model.Filter;
+    var s = Model.Numbers;
+    var info = Model.List.Info;
+    var statusChips = new[]
+    {
+        ListAddress.Chip(Request, "status", null, "All", s.Total),
+        ListAddress.Chip(Request, "status", "published", "Published", s.Published),
+        ListAddress.Chip(Request, "status", "temporary", "Temporary", s.Temporary),
+        ListAddress.Chip(Request, "status", "inactive", "Inactive", s.Inactive),
+    };
+    var markerChips = new[]
+    {
+        ListAddress.Chip(Request, "ready", "no", "Not ready to publish", s.ReadyNot),
+        ListAddress.Chip(Request, "image", "none", "No images", s.Imageless),
+        ListAddress.Chip(Request, "description", "none", "No description", s.Undescribed),
+        ListAddress.Chip(Request, "code", "none", "Added manually", s.Manual),
+    };
+    // The search form submits the dropdowns; the chip selection is kept through hidden fields.
+    var chipParameters = f.Parameters().Where(p => p.Key is "status" or "image" or "description" or "ready" or "code").ToList();
+    var filterVar = f.Parameters().Any();
+}
+@section Actions { <div class="p-head__act"><a class="p-btn" href="/admin/products/new">+ Add product</a></div> }
+<link rel="stylesheet" href="~/css/panel-product.css" asp-append-version="true">
+<script src="~/js/panel-product.js" asp-append-version="true" defer></script>
+
+<form method="get" class="p-card p-product-search" role="search" aria-label="Product search and filters">
+  @foreach (var (k, v) in chipParameters)
+  {
+    <input type="hidden" name="@k" value="@v">
+  }
+  <div class="p-field p-product-search__q">
+    <label for="search-q">Search</label>
+    <input id="search-q" class="p-input" type="search" name="q" value="@f.Q" maxlength="100" autocomplete="off"
+           help="Product name, manufacturer code or stock code. Letter case and Turkish letters do not matter; typing “kiva01” finds “KIVA 01”." />
+  </div>
+  <div class="p-field">
+    <label for="search-category">Category</label>
+    <select id="search-category" class="p-select" name="category">
+      <option value="">All</option>
+      @foreach (var k in Model.Categories)
+      {
+        <option value="@k.Id" selected="@(f.Category == k.Id)">@k.Label@(k.Active ? "" : " (inactive)")</option>
+      }
+    </select>
+  </div>
+  <div class="p-field">
+    <label for="search-sales">Sales type</label>
+    <select id="search-sales" class="p-select" name="sales">
+      <option value="">All</option>
+      <option value="Sales" selected="@(f.Sales == SalesType.Sales)">For sale</option>
+      <option value="QuoteRequest" selected="@(f.Sales == SalesType.QuoteRequest)">Quote only</option>
+    </select>
+  </div>
+  <div class="p-field">
+    <label for="search-shipping">Shipping class</label>
+    <select id="search-shipping" class="p-select" name="shipping">
+      <option value="">All</option>
+      <option value="ShipsByCourier" selected="@(f.Shipping == ShippingClass.ShipsByCourier)">Standard shipping</option>
+      <option value="FreightRequired" selected="@(f.Shipping == ShippingClass.FreightRequired)">Freight required</option>
+      <option value="OnlyQuote" selected="@(f.Shipping == ShippingClass.OnlyQuote)">Quote only</option>
+    </select>
+  </div>
+  <div class="p-field">
+    <label for="search-stock">Stock</label>
+    <select id="search-stock" class="p-select" name="stock">
+      <option value="">All</option>
+      <option value="InStock" selected="@(f.Stock == StockStatus.InStock)">In stock</option>
+      <option value="MadeToOrder" selected="@(f.Stock == StockStatus.MadeToOrder)">Made to order</option>
+      <option value="SoldOut" selected="@(f.Stock == StockStatus.SoldOut)">Sold out</option>
+    </select>
+  </div>
+  <div class="p-field">
+    <label for="search-order">Sort</label>
+    <select id="search-order" class="p-select" name="order">
+      <option value="">Name</option>
+      <option value="change" selected="@(Model.Sorting == "change")">Last changed first</option>
+    </select>
+  </div>
+  <div class="p-product-search__buttons">
+    <button class="p-btn p-btn--teal" type="submit">Apply</button>
+    @if (filterVar || Model.Sorting is not null)
+    {
+      <a class="p-btn p-btn--ghost" href="/admin/products">Clear</a>
+    }
+  </div>
+</form>
+
+<partial name="_FilterChips" model="statusChips" />
+<partial name="_FilterChips" model="markerChips" />
+
+@* The selection form goes to bulk operations (GET): scope=selected sends the checked rows (id), scope=filter sends everything matching this filter. *@
+<form method="get" action="/admin/bulk" class="p-card p-product-list" data-product-selection>
+  @foreach (var (k, v) in f.Parameters())
+  {
+    <input type="hidden" name="@k" value="@v">
+  }
+  @if (info.Total == 0)
+  {
+    <p class="p-hint p-product-list__empty">@(filterVar ? "No products match this search and these filters." : "There are no products yet. Start with \"Add product\" at the top right.")</p>
+  }
+  else
+  {
+    <div class="p-product-list__parent">
+      <label class="p-product-list__all" hidden data-selection-all-field><input type="checkbox" class="p-check" data-selection-all> All on this page</label>
+      <span class="p-hint" data-selection-counter aria-live="polite"></span>
+    </div>
+    <table class="p-table p-product-table">
+      <thead>
+        <tr><th><span class="p-sr">Select</span></th><th>Product</th><th>Code</th><th>Category</th><th class="p-num">Price</th><th>Stock</th><th>Status</th><th>Last change</th></tr>
+      </thead>
+      <tbody>
+      @foreach (var u in Model.List.Items)
+      {
+        var (status, klass) = ProductListModel.Status(u.Active, u.Temporary);
+        <tr>
+          <td class="p-product-select" data-label="Select"><input type="checkbox" class="p-check" name="id" value="@u.Id" aria-label="Select: @u.Name" data-selection></td>
+          <td data-label="Product">
+            <a class="p-prod" href="@ProductTabs.Address(u.Id, ProductTab.Basic)">
+              @if (u.Cover is string cover)
+              {
+                <img class="p-thumb" src="@cover" alt="" loading="lazy">
+              }
+              else
+              {
+                <span class="p-thumb p-thumb--empty" aria-hidden="true"></span>
+              }
+              <span><b>@u.Name</b>@if (u.Marka is { Length: > 0 } marka) {<small>@marka</small>}</span>
+            </a>
+          </td>
+          <td data-label="Code">@if (u.ManufacturerCode is string code) {<span class="p-code">@code</span>} else {<span class="p-hint">Manual added</span>}</td>
+          <td data-label="Category">@(u.Category ?? "—")</td>
+          <td class="p-num" data-label="Price">
+            @ProductListModel.PriceRange(u)
+            @if (u.SalesType == SalesType.QuoteRequest) {<small class="p-product-not">Quote only</small>}
+            @if (u.ShippingClass == ShippingClass.FreightRequired) {<small class="p-product-not">Freight required</small>}
+          </td>
+          <td data-label="Stock">@u.StockSummary@if (u.VariantCount > 1) {<small class="p-product-not">@u.VariantCount variants</small>}</td>
+          <td data-label="Status">
+            <span class="p-product-status">
+              <span class="@klass">@status</span>
+              @if (!u.Ready) {<span class="p-tag p-tag--bad">Not ready to publish</span>}
+            </span>
+          </td>
+          <td data-label="Last change">
+            <span class="p-time">@Clock.TurkeyClock(u.LastChange).ToString("d MMM yyyy HH:mm", en)</span>
+          </td>
+        </tr>
+      }
+      </tbody>
+    </table>
+    <div class="p-product-list__alt">
+      <button class="p-btn p-btn--ghost" type="submit" name="scope" value="selected" data-selection-button>Bulk operation on selected</button>
+      <button class="p-btn p-btn--ghost" type="submit" name="scope" value="filter">Bulk operation on all @info.Total.ToString("N0", tr) matching products</button>
+    </div>
+  }
+</form>
+<partial name="_Pagination" model="info" />

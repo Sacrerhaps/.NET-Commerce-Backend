@@ -1,0 +1,132 @@
+@page "/admin/legal"
+@model LegalModel
+@using CommerceBackend.Web.Infrastructure.Content
+@using CommerceBackend.Web.Data
+@{
+    ViewData["Title"] = "Legal texts"; ViewData["Kicker"] = "Site"; ViewData["Menu"] = "legal";
+    ViewData["Sub"] = "Contract and policy texts. You edit a text as a draft and publish it with an effective date.";
+    var selected = Model.Selected;
+}
+<link rel="stylesheet" href="~/css/panel-legal.css" asp-append-version="true">
+<script src="~/js/panel-rich-text.js" asp-append-version="true" defer></script>
+<script src="~/js/panel-confirmation-button.js" asp-append-version="true" defer></script>
+
+@if (selected is null)
+{
+  <div class="p-alert p-alert--warning" role="note">
+    <span><b>Published versions cannot be changed.</b> A text you publish applies on the storefront from its effective date; a correction is made as a new version.</span>
+  </div>
+  <section class="p-card">
+    <table class="p-table">
+      <thead><tr><th>Text</th><th>Effective</th><th>Scheduled</th><th>Draft</th><th></th></tr></thead>
+      <tbody>
+      @foreach (var s in Model.Rows)
+      {
+        <tr>
+          <td data-label="Text"><a class="p-link" href="/admin/legal?type=@s.Type"><b>@s.Name</b></a><br /><small class="p-hint"><code>@s.Path</code></small></td>
+          <td data-label="Effective">
+            @if (s.Effective is { } y){<span class="p-tag p-tag--ok">Published</span> <small class="p-hint">@LegalModel.Time(y.EffectiveDate)</small>}
+            else {<span class="p-tag p-tag--bad">Not published</span> <small class="p-hint">404 on the site</small>}
+          </td>
+          <td data-label="Scheduled">
+            @if (s.Scheduled is { } p){<span class="p-tag p-tag--warn">Scheduled</span> <small class="p-hint">@LegalModel.Time(p.EffectiveDate)</small>}
+            else {<span class="p-hint">-</span>}
+          </td>
+          <td data-label="Draft">@if (s.DraftVar){<span class="p-tag p-tag--warn">Has draft</span>}else{<span class="p-hint">-</span>}</td>
+          <td class="p-num"><a class="p-btn p-btn--ghost p-btn--sm" href="/admin/legal?type=@s.Type">Open</a></td>
+        </tr>
+      }
+      </tbody>
+    </table>
+  </section>
+  <section class="p-card">
+    <div class="p-card__h"><h2>Cookie banner</h2></div>
+    <p class="p-hint">The short cookie banner text is in Settings, SEO and sharing; the banner links to the cookie policy. The banner does not count browsing as consent; optional cookies load only after "Accept". The wording is changed with the approval of the site owner and legal counsel, not automatically here.</p>
+    <a class="p-link" href="/admin/settings#g-seo">Settings: Cookie banner text →</a>
+  </section>
+}
+else
+{
+  var type = selected.Type;
+  var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+  <div class="p-product-parent">
+    <div class="p-product-parent__status">
+      <span class="p-tag p-tag--teal">@selected.Name</span>
+      @if (Model.Effective is { } yy){<span class="p-tag p-tag--ok">Effective</span>}
+      else {<span class="p-tag p-tag--bad">Not published (404 on the site)</span>}
+      @if (Model.Scheduled is { } pl){<span class="p-tag p-tag--warn">Scheduled: @LegalModel.Time(pl.EffectiveDate)</span>}
+      @if (Model.Effective is not null){<a class="p-link" href="@selected.Path" target="_blank" rel="noopener">View on site ↗</a>}
+    </div>
+    <div class="p-acts"><a class="p-btn p-btn--ghost p-btn--sm" href="/admin/legal">← All texts</a></div>
+  </div>
+
+  @if (type == LegalTextType.Cookie)
+  {
+    <section class="p-card">
+      <div class="p-card__h"><h2>Cookie banner</h2></div>
+      <p>@(Model.CookieBanner ?? "The cookie banner text is empty.")</p>
+      <p class="p-hint">The banner links to the address of this text (<code>@selected.Path</code>); the banner text is changed in Settings, SEO and sharing. The current wording may not meet explicit consent requirements: it should be changed with the approval of the site owner and legal counsel. Until the cookie policy is published the banner link returns 404.</p>
+      <a class="p-link" href="/admin/settings#g-seo">Edit in Settings →</a>
+    </section>
+  }
+
+  @if (Model.Draft is null)
+  {
+    <section class="p-card">
+      <div class="p-card__h"><h2>Edit text</h2></div>
+      @if (Model.Versions.Count == 0)
+      {
+        <p class="p-hint">This text has not been published yet; its address returns 404 on the storefront. You can write the text and publish it. Have the content prepared with legal approval.</p>
+      }
+      else
+      {
+        <p class="p-hint">This copies the text into a draft; you make your changes and publish with an effective date. The site does not change until it is published.</p>
+      }
+      <form method="post" asp-page-handler="NewVersion" asp-route-type="@type" class="p-form">
+        <div><button class="p-btn p-btn--teal" type="submit">@(Model.Versions.Count == 0 ? "Write text" : "Edit text")</button></div>
+      </form>
+    </section>
+  }
+  else
+  {
+    var timeSuggestion = tr.DateTimeFormat.ShortDatePattern;
+    <section class="p-card" id="draft">
+      <div class="p-card__h"><h2>Draft</h2><span class="p-tag p-tag--warn">Not published</span></div>
+      <p class="p-hint">Last saved by: @Model.Draft.Performer, @LegalModel.Time(Model.Draft.UpdateDate).</p>
+      <form method="post" class="p-form" id="legal-form" novalidate>
+        <input type="hidden" name="Version" value="@Model.Version">
+        <div class="p-field">
+          <label for="h-title">Title</label>
+          <input class="p-input" id="h-title" name="Form.Title" value="@Model.Form.Title" maxlength="@CommerceDb.ShortText" help="Page title (h1) and browser tab." empty="Cannot be saved." />
+        </div>
+        <div class="p-field">
+          <label for="h-content">Text</label>
+          <textarea class="p-area p-area--long" id="h-content" name="Form.Content" data-rich-text help="Bold, lists, headings and links are available. Use placeholders for company details and amounts; on the storefront they are replaced with the current value in Settings." empty="Cannot be published.">@Model.Form.Content</textarea>
+        </div>
+        <div class="p-row">
+          <div class="p-field">
+            <label for="h-effective">Effective date and time</label>
+            <input class="p-input" type="datetime-local" id="h-effective" name="Form.Effective" value="@Model.Form.Effective" help="You can choose a future date: until then the site shows the previous text. Past dates are not allowed. Turkey time." empty="It takes effect when published." />
+          </div>
+        </div>
+        <div class="p-alert p-alert--warning" role="note"><span><b>A published text cannot be changed.</b> If there is a mistake, edit the text again and publish a new version.</span></div>
+        <div class="p-acts">
+          <button class="p-btn p-btn--ghost" type="submit" asp-page-handler="Draft" asp-route-type="@type">Save draft</button>
+          <button class="p-btn p-btn--teal" type="submit" asp-page-handler="Publish" asp-route-type="@type" data-confirmation-needed data-back-irreversible
+                  data-confirmation-title-text="Publish this text?" data-confirmation-summary-text="The text takes effect on the storefront on its effective date. A published text cannot be undone; a correction is made as a new version.">Publish</button>
+        </div>
+      </form>
+      <form method="post" asp-page-handler="Delete" asp-route-type="@type" class="p-form p-legal-delete" data-confirmation data-confirmation-title="Delete the draft?"
+            data-confirmation-summary="The draft is deleted; the published text is not affected.">
+        <input type="hidden" name="Version" value="@Model.Version">
+        <button class="p-btn p-btn--ghost p-btn--sm" type="submit">Delete draft</button>
+      </form>
+    </section>
+
+    <section class="p-card" aria-labelledby="preview-title">
+      <div class="p-card__h"><h2 id="preview-title">Preview</h2></div>
+      <p class="p-hint">How the text will look on the storefront. What you typed and have not saved is not shown here: press "Save draft" first.</p>
+      <div class="p-legal-preview">@Html.Raw(Model.PreviewHtml)</div>
+    </section>
+  }
+}

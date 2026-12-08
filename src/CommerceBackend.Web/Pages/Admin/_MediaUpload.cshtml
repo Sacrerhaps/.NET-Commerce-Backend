@@ -1,0 +1,37 @@
+@model CommerceBackend.Web.Pages.Admin.MediaUploadForm
+@using CommerceBackend.Web.Infrastructure
+@* Image upload box (Media screen and the product Images tab). With JavaScript each file goes in a separate request to "Prepare",
+   then the form is sent to "Upload" with the hashes; if JavaScript is off the files go straight to "Upload".
+   Client: wwwroot/js/panel-media.js. *@
+@{
+    var prepare = Url.Page(null, "Prepare");
+    var mb = MediaPipeline.MaxSize.ToString(System.Globalization.CultureInfo.InvariantCulture);
+}
+<section class="p-card p-media-upload" aria-labelledby="media-upload-title">
+  <div class="p-card__h"><h2 id="media-upload-title">@Model.Title</h2></div>
+  @if (Model.ClosedReason is string closed)
+  {
+    <p class="p-alert p-alert--bad" role="alert">Image upload is closed: @closed</p>
+  }
+  else
+  {
+    <form method="post" asp-page-handler="Upload" enctype="multipart/form-data" class="p-form"
+          data-media-upload data-prepare="@prepare" data-en-large="@mb">
+      @if (Model.Version is long version)
+      {
+        <input type="hidden" name="Version" value="@version">
+      }
+      <label class="p-drop p-media-drop" data-media-drop>
+        <span class="p-drop__ico"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span>
+        <span class="p-media-drop__text">
+          <b>Select files or drop them here</b>
+          <small class="p-hint">@Model.Hint</small>
+        </span>
+        <input class="p-media-drop__input" type="file" name="Upload.Files" multiple
+               accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" data-media-file>
+      </label>
+      <ol class="p-media-status" data-media-list aria-live="polite"></ol>
+      <div><button class="p-btn p-btn--teal" type="submit" data-media-send>Upload</button></div>
+    </form>
+  }
+</section>

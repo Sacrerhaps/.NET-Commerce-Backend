@@ -1,0 +1,103 @@
+@page "/admin/products/{id:int}/colors"
+@model ColorsModel
+@using CommerceBackend.Web.Shared
+@{
+    ViewData["Title"] = Model.Title!.Name; ViewData["Kicker"] = "Product edit · Color options"; ViewData["Menu"] = "product";
+}
+<link rel="stylesheet" href="~/css/panel-category.css" asp-append-version="true">
+<partial name="_ProductTabs" model="Model" />
+
+<div class="p-tab-card">
+  <div class="p-card">
+    <div class="p-card__h"><h2>Link swatch group</h2></div>
+    @if (Model.Connectable.Count == 0)
+    {
+      <p class="p-hint">There is no active swatch group to link. Add groups and colors on the <a class="p-link" href="/admin/swatch">Swatch</a> screen.</p>
+    }
+    else
+    {
+      <form method="post" asp-page-handler="Bind" asp-route-id="@Model.Id" class="p-bag">
+        <input type="hidden" name="Version" value="@Model.Version">
+        <div class="p-field">
+          <label for="bind-group">Swatch group</label>
+          <select class="p-select" id="bind-group" name="GroupId" help="All active colors of the group are added to this product as options; you can remove the ones you do not want afterwards.">
+            @foreach (var g in Model.Connectable)
+            {
+              <option value="@g.Id">@g.Name (@g.ActiveColor colors)</option>
+            }
+          </select>
+        </div>
+        <button class="p-btn p-btn--teal" type="submit">Link</button>
+      </form>
+    }
+    <p class="p-hint">Choosing a swatch color is not a withdrawal exception; the withdrawal exception is set only by the checkbox on the Basic tab.</p>
+  </div>
+
+  @if (Model.LinkedGroups.Count == 0)
+  {
+    <div class="p-card"><p class="p-hint">No swatch group is linked to this product, so the storefront shows no color options.</p></div>
+  }
+  else
+  {
+    <form method="post" asp-route-id="@Model.Id" class="p-tab-card" novalidate>
+      <input type="hidden" name="Version" value="@Model.Version">
+      @for (var i = 0; i < Model.LinkedGroups.Count; i++)
+      {
+        var g = Model.LinkedGroups[i];
+        var defaultNone = g.Colors.All(r => !r.Default);
+        <section class="p-card" aria-label="@g.Name">
+          <div class="p-card__h">
+            <h2>@g.Name</h2>
+            <span class="p-product-parent__status">
+              @if (!g.Active) {<span class="p-tag p-tag--warn">Group inactive: cannot be selected on the storefront</span>}
+              <button class="p-btn p-btn--ghost p-btn--sm" type="submit" form="remove-@g.GroupId">Remove group</button>
+            </span>
+          </div>
+          <input type="hidden" name="Groups[@i].GroupId" value="@g.GroupId">
+          <div class="p-roles">
+            <label><input type="checkbox" class="p-check" name="Groups[@i].Required" value="true" checked="@g.Required"> Required: the customer must pick a color from this group</label>
+            <label><input type="radio" class="p-check" name="Groups[@i].Default" value="" checked="@defaultNone"> No default color</label>
+          </div>
+          <table class="p-table p-table--frequent p-color-table">
+            <thead><tr><th>Option</th><th>Color</th><th>Default</th><th>Price difference (VAT included)</th></tr></thead>
+            <tbody>
+            @for (var j = 0; j < g.Colors.Count; j++)
+            {
+              var r = g.Colors[j];
+              <tr>
+                <td data-label="Option">
+                  <input type="hidden" name="Groups[@i].Colors[@j].ColorId" value="@r.ColorId">
+                  <label class="p-swatch__color"><input type="checkbox" class="p-check" name="Groups[@i].Colors[@j].Included" value="true" checked="@r.Included" aria-label="Included in product: @r.Name"> Included</label>
+                </td>
+                <td data-label="Color">
+                  <span class="p-swatch__color">
+                    <span class="p-color@(r.Style is null ? " p-color--empty" : "")" style="@r.Style"></span>
+                    <span><b>@r.Name</b><small>@(r.SwatchCode ?? "")</small></span>
+                  </span>
+                  @if (!r.Active) {<span class="p-row-warning">Inactive color: cannot be selected on the storefront or added again</span>}
+                </td>
+                <td data-label="Default">
+                  <input type="radio" class="p-check" name="Groups[@i].Default" value="@r.ColorId" checked="@r.Default" disabled="@(!r.Active)" aria-label="Default: @r.Name">
+                </td>
+                <td data-label="Price difference">
+                  <input class="p-input" name="Groups[@i].Colors[@j].PriceDifference" value="@r.PriceDifference" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="Price difference: @r.Name">
+                </td>
+              </tr>
+            }
+            </tbody>
+          </table>
+        </section>
+      }
+      <p class="p-hint">The price difference includes VAT: positive is more expensive, negative is cheaper (for example 1.500 or -250,50). Empty means no difference.@(Model.LowestPrice is { } ed ? " The product's lowest price is " + MoneyMath.Show(ed) + "; a difference cannot push it below zero." : "") The storefront shows the difference next to the color name.</p>
+      <div><button class="p-btn p-btn--teal" type="submit">Save</button></div>
+    </form>
+    @foreach (var g in Model.LinkedGroups)
+    {
+      <form id="remove-@g.GroupId" method="post" asp-page-handler="Remove" asp-route-id="@Model.Id" hidden
+            data-confirmation data-confirmation-title="Remove &quot;@g.Name&quot; from the product?" data-confirmation-summary="The @g.Colors.Count(r => r.WasLinked) color options of this group are removed from the product (including default, required flag and price differences).">
+        <input type="hidden" name="Version" value="@Model.Version">
+        <input type="hidden" name="GroupId" value="@g.GroupId">
+      </form>
+    }
+  }
+</div>

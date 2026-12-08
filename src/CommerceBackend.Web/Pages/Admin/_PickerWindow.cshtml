@@ -1,0 +1,14 @@
+@* Media and product picker window (filled by panel-picker.js: window.CommercePicker.open) *@
+<dialog class="p-dialog p-dialog--picker" id="p-picker" aria-labelledby="p-picker-title">
+  <div class="p-dialog__parent">
+    <h2 id="p-picker-title" data-picker-title>Select</h2>
+    <button class="p-icon" type="button" data-picker-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <form class="p-media-select__search" role="search" data-picker-search>
+    <input class="p-input" type="search" data-picker-q placeholder="Search" aria-label="Search" autocomplete="off">
+    <button class="p-btn p-btn--ghost p-btn--sm" type="submit">Search</button>
+  </form>
+  <p class="p-hint" data-picker-status aria-live="polite"></p>
+  <ul class="p-media-select__list" data-picker-list></ul>
+  <p class="p-hint" data-picker-hint></p>
+</dialog>

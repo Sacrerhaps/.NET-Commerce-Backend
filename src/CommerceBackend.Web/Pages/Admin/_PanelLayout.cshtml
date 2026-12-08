@@ -1,0 +1,148 @@
+@using CommerceBackend.Web.Infrastructure
+@using CommerceBackend.Web.Infrastructure.Panel
+@using CommerceBackend.Web.Data
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.EntityFrameworkCore
+@inject IAuthorizationService Permission
+@inject GuideStore Guide
+@inject CommerceDb Db
+@{
+    var active = ViewData["Menu"] as string ?? "";
+    string M(string k) => active == k ? " is-on" : "";
+    string? Akim(string k) => active == k ? "page" : null;
+    // The menu comes from the role matrix (PanelPermission): a person sees only the pages they can open.
+    var izin = new HashSet<string>();
+    foreach (var (pageNo, policy) in PanelPermission.Pages)
+        if ((await Permission.AuthorizeAsync(User, policy)).Succeeded) izin.Add(pageNo);
+    bool G(string pageNo) => izin.Contains(pageNo);
+    var name = User.FindFirst(IdentityClaims.Name)?.Value ?? User.Identity?.Name ?? "";
+    var roles = AppRoles.All.Where(User.IsInRole).Select(AppRoles.Label).ToList();
+    var tr = System.Globalization.CultureInfo.InvariantCulture;
+    var startLetter = string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(p => char.ToUpper(p[0], tr)));
+    var panelModel = ViewContext.ViewData.Model as PanelPageModel;
+    // Guide article: the [Guide] on the page model or ViewData["Guide"] in the view (every panel page must have one).
+    var guideKey = ViewData["Guide"] as string ?? GuideAttribute.Find(ViewContext.ViewData.Model?.GetType());
+    var guide = Guide.Find(guideKey);
+    // Incoming requests badge: number of new (not yet opened and marked) requests; counted only for people who can open the screen.
+    var newRequest = G("/Admin/Requests") ? await Db.Requests.CountAsync(x => x.Status == RequestStatus.New) : 0;
+    var draft = ViewData["Draft"] switch { true => "Draft: the data is sample data", string s => s, _ => null };
+    // The panel does not follow the system dark mode: dark turns on only through the saved choice (the theme button in the panel, see _ThemeInit).
+    ViewData["ThemeSystem"] = false;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>@(ViewData["Title"] ?? "Panel") · Admin</title>
+<meta name="robots" content="noindex, nofollow">
+<partial name="_ThemeInit" />
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="stylesheet" href="~/css/panel.css" asp-append-version="true">
+<script src="~/js/panel.js" asp-append-version="true" defer></script>
+<script src="~/js/panel-sort.js" asp-append-version="true" defer></script>
+</head>
+<body class="p-body">
+<aside class="p-side" id="p-side" aria-label="Panel menu">
+  <a class="p-brand" href="/admin" aria-label="Admin"><span class="p-wordmark">Commerce Admin</span><span class="p-mono" aria-hidden="true">Admin</span></a>
+  <nav class="p-nav">
+    <span class="p-nav__h p-mono">General</span>
+    @if (G("/Admin/Index")) {<a class="p-nav__a@(M("summary"))" aria-current="@Akim("summary")" href="/admin"><svg viewBox="0 0 24 24"><path d="M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-4H4zM14 7h6V4h-6z"/></svg>Overview</a>}
+    @if (G("/Admin/Requests")) {<a class="p-nav__a@(M("requests"))" aria-current="@Akim("requests")" href="/admin/requests"><svg viewBox="0 0 24 24"><path d="M4 6h16v12H4z"/><path d="M4 7l8 6 8-6"/></svg>Incoming requests @if (newRequest > 0) {<span class="p-badge" title="New requests">@newRequest</span>}</a>}
+    @if (G("/Admin/Products/Index") || G("/Admin/Categories") || G("/Admin/Swatch") || G("/Admin/Media") || G("/Admin/Bulk") || G("/Admin/Products/Csv"))
+    {
+    <span class="p-nav__h p-mono">Catalog</span>
+    }
+    @if (G("/Admin/Products/Index")) {<a class="p-nav__a@(M("product"))" aria-current="@Akim("product")" href="/admin/products"><svg viewBox="0 0 24 24"><path d="M4 7l8-4 8 4-8 4zM4 7v10l8 4 8-4V7M12 11v10"/></svg>Products</a>}
+    @if (G("/Admin/Categories")) {<a class="p-nav__a@(M("category"))" aria-current="@Akim("category")" href="/admin/categories"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/></svg>Categories</a>}
+    @if (G("/Admin/Swatch")) {<a class="p-nav__a@(M("swatch"))" aria-current="@Akim("swatch")" href="/admin/swatch"><svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="4"/><circle cx="16" cy="9" r="4"/><circle cx="11" cy="16" r="4"/></svg>Swatches</a>}
+    @if (G("/Admin/Media")) {<a class="p-nav__a@(M("media"))" aria-current="@Akim("media")" href="/admin/media"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>Media</a>}
+    @if (G("/Admin/Bulk")) {<a class="p-nav__a@(M("bulk"))" aria-current="@Akim("bulk")" href="/admin/bulk"><svg viewBox="0 0 24 24"><path d="M4 6h10M4 12h10M4 18h10M17 8l3-3 3 3M20 5v14"/></svg>Bulk operations</a>}
+    @if (G("/Admin/Products/Csv")) {<a class="p-nav__a@(M("csv"))" aria-current="@Akim("csv")" href="/admin/products/csv"><svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h8"/></svg>CSV price and stock</a>}
+    @if (G("/Admin/Pages") || G("/Admin/Blog") || G("/Admin/Menus") || G("/Admin/Legal") || G("/Admin/Redirects") || G("/Admin/Settings") || G("/Admin/Users"))
+    {
+    <span class="p-nav__h p-mono">Site</span>
+    }
+    @if (G("/Admin/Pages")) {<a class="p-nav__a@(M("pages"))" aria-current="@Akim("pages")" href="/admin/pages"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 13h8M8 16h5"/></svg>Pages</a>}
+    @if (G("/Admin/Blog")) {<a class="p-nav__a@(M("blog"))" aria-current="@Akim("blog")" href="/admin/blog"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Blog</a>}
+    @if (G("/Admin/Menus")) {<a class="p-nav__a@(M("menus"))" aria-current="@Akim("menus")" href="/admin/menus"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Menus</a>}
+    @if (G("/Admin/Legal")) {<a class="p-nav__a@(M("legal"))" aria-current="@Akim("legal")" href="/admin/legal"><svg viewBox="0 0 24 24"><path d="M12 3v18M5 7h14M5 7l-2 6a3 3 0 0 0 4 0zM19 7l-2 6a3 3 0 0 0 4 0zM8 21h8"/></svg>Legal texts</a>}
+    @if (G("/Admin/Redirects")) {<a class="p-nav__a@(M("redirects"))" aria-current="@Akim("redirects")" href="/admin/redirects"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Redirects</a>}
+    @if (G("/Admin/Settings")) {<a class="p-nav__a@(M("settings"))" aria-current="@Akim("settings")" href="/admin/settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</a>}
+    @if (G("/Admin/Users")) {<a class="p-nav__a@(M("user"))" aria-current="@Akim("user")" href="/admin/users"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.6c2 .6 3.5 2.3 3.5 5.4"/></svg>Users and roles</a>}
+  </nav>
+  <div class="p-side__foot">
+    <div class="p-me">
+      <span class="p-avatar">@startLetter</span>
+      <span><b>@name</b><em>@(roles.Count > 0 ? string.Join(" · ", roles) : "Staff")</em></span>
+    </div>
+    <form method="post" asp-page="/Admin/Logout" class="p-out"><button class="p-btn p-btn--ghost p-btn--sm" type="submit">Sign out</button></form>
+  </div>
+</aside>
+<div class="p-curtain" data-menu-close hidden></div>
+<div class="p-main">
+  <header class="p-top">
+    <button class="p-icon p-menu-btn" type="button" aria-controls="p-side" aria-expanded="false" aria-label="Open menu"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    <div class="p-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.4-4.4"/></svg><input type="search" placeholder="Search products, requests…" aria-label="Search the panel (coming soon)"></div>
+    <div class="p-top__r">
+      <button class="p-icon k-theme-btn" type="button" aria-label="Theme" data-theme-change><svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg></button>
+      <a class="p-btn p-btn--ghost p-top__site" href="/" target="_blank">View site ↗</a>
+      <form method="post" asp-page="/Admin/Logout" class="p-out p-out--parent"><button class="p-btn p-btn--ghost" type="submit">Sign out</button></form>
+    </div>
+  </header>
+  <main class="p-content" id="content">
+    @if (draft is not null)
+    {
+      <div class="p-draft" role="note">@draft</div>
+    }
+    <div class="p-head">
+      <div><span class="p-kicker">@ViewData["Kicker"]</span><h1>@ViewData["Title"]</h1>@if (ViewData["Sub"] is string sub) {<p>@sub</p>}</div>
+      @await RenderSectionAsync("Actions", required: false)
+    </div>
+    @if (panelModel is not null)
+    {
+      <partial name="_Notification" model="panelModel" />
+    }
+    @RenderBody()
+  </main>
+</div>
+@* With no key in the view (e.g. a 403 page) no button appears; if a panel page has no key, GuideTests fails. *@
+@if (guideKey is not null)
+{
+<button class="p-guide-btn" type="button" data-guide-open aria-haspopup="dialog" aria-controls="p-guide" data-guide="@guideKey">
+  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 0 1 5 .9c0 1.7-2.5 2.2-2.5 3.9M12 17h.01"/></svg><span>Guide</span>
+</button>
+<dialog class="p-dialog p-dialog--guide" id="p-guide" aria-labelledby="p-guide-title">
+  <div class="p-dialog__parent">
+    <span class="p-kicker">Guide@(guide is null ? "" : " · " + guide.Section)</span>
+    <button class="p-icon" type="button" data-dialog-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  @if (guide is not null)
+  {
+    <h2 id="p-guide-title">@guide.Title</h2>
+    <div class="p-guide-text">@Html.Raw(guide.Html)</div>
+  }
+  else
+  {
+    <h2 id="p-guide-title">This screen has no guide article</h2>
+    <p class="p-hint">A feature without a guide article is not considered done. Tell a developer.</p>
+  }
+</dialog>
+}
+<dialog class="p-dialog" id="p-confirmation" aria-labelledby="p-confirmation-title">
+  <form method="dialog" class="p-form">
+    <h2 id="p-confirmation-title">Are you sure?</h2>
+    <div class="p-confirmation__summary" data-confirmation-summary></div>
+    <p class="p-confirmation__back" data-confirmation-back hidden><b>This operation cannot be undone.</b></p>
+    <div class="p-field" data-confirmation-write-field hidden>
+      <label for="p-confirmation-write">To confirm, type <b data-confirmation-write-text></b></label>
+      <input class="p-input" id="p-confirmation-write" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="p-dialog__alt">
+      <button class="p-btn p-btn--ghost" type="submit" value="cancel">Cancel</button>
+      <button class="p-btn p-btn--teal" type="submit" value="done" data-confirmation-done>Confirm</button>
+    </div>
+  </form>
+</dialog>
+</body>
+</html>

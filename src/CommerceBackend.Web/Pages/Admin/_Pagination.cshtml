@@ -1,0 +1,19 @@
+@model PageInfo
+@* Real pagination (PagedList). Links keep the current filters; only the page number changes. *@
+@{ var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR"); }
+<nav class="p-pagination" aria-label="Pages">
+  <span class="p-pagination__summary">@Model.First.ToString("N0", tr)–@Model.Last.ToString("N0", tr) / @Model.Total.ToString("N0", tr)</span>
+  @if (Model.PageCount > 1)
+  {
+    <span class="p-pagination__no">
+      @if (Model.SitePage > 1) {<a class="p-chip" href="@ListAddress.SitePage(Context.Request, Model.SitePage - 1)" rel="prev" aria-label="Previous page">‹</a>}
+      @foreach (var n in Model.Numbers())
+      {
+        if (n is null) {<span class="p-pagination__gap" aria-hidden="true">…</span>}
+        else if (n == Model.SitePage) {<span class="p-chip is-on" aria-current="page">@n</span>}
+        else {<a class="p-chip" href="@ListAddress.SitePage(Context.Request, n.Value)">@n</a>}
+      }
+      @if (Model.SitePage < Model.PageCount) {<a class="p-chip" href="@ListAddress.SitePage(Context.Request, Model.SitePage + 1)" rel="next" aria-label="Next page">›</a>}
+    </span>
+  }
+</nav>

@@ -1,0 +1,313 @@
+@page "/admin/page/{id:int}"
+@model SitePageModel
+@using System.Globalization
+@using System.Text.Json.Nodes
+@using CommerceBackend.Web.Infrastructure
+@using CommerceBackend.Web.Infrastructure.Content
+@using CommerceBackend.Web.Shared
+@using CommerceBackend.Web.Data
+@{
+    var k = Model.Record!;
+    var post = Model.Blog;
+    ViewData["Title"] = k.Title;
+    if (post)
+    {
+        ViewData["Kicker"] = "Site · Blog"; ViewData["Menu"] = "blog"; ViewData["Guide"] = "blog-post";
+        ViewData["Sub"] = "Write the post content with sections: text, image, gallery, related products. Save a draft, preview it and publish. The title, summary, cover and publication date are on the Post details card below.";
+    }
+    else
+    {
+        ViewData["Kicker"] = "Site · Pages"; ViewData["Menu"] = "pages";
+        ViewData["Sub"] = "Add, reorder and hide sections; save a draft, preview it and publish. A draft is not visible on the site until it is published.";
+    }
+    var tr = CultureInfo.GetCultureInfo("tr-TR");
+    string Time(DateTime t) => Clock.TurkeyClock(t).ToString("d MMM yyyy HH:mm", tr);
+    var singleSection = k.Type == PageType.Shared;
+    var previewVar = k.DraftVersionId is not null || k.PublishedVersionId is not null;
+    var typeName = k.Type switch { PageType.Home => "Home", PageType.Fixed => "Fixed page", PageType.Free => "Free page", PageType.Blog => "Blog post", _ => "Shared section" };
+    var sections = Model.Sections.OfType<JsonObject>().ToList();
+    var firstId = sections.Select(b => SectionSchema.Text(b["id"])).FirstOrDefault(x => !string.IsNullOrEmpty(x));
+}
+<link rel="stylesheet" href="~/css/panel-page.css" asp-append-version="true">
+<script src="~/js/panel-rich-text.js" asp-append-version="true" defer></script>
+<script src="~/js/panel-picker.js" asp-append-version="true" defer></script>
+<script src="~/js/panel-page.js" asp-append-version="true" defer></script>
+<script src="~/js/panel-document.js" asp-append-version="true" defer></script>
+
+<div class="p-product-parent">
+  <div class="p-product-parent__status">
+    <span class="p-tag p-tag--teal">@typeName</span>
+    @if (!k.Active){<span class="p-tag p-tag--bad">Inactive</span>}
+    else if (k.PublishedVersionId is null){<span class="p-tag p-tag--warn">Not published</span>}
+    else if (Model.Scheduled){<span class="p-tag p-tag--warn">Scheduled · @Time(k.PublicationDate!.Value)</span>}
+    else {<span class="p-tag p-tag--ok">Published</span>}
+    @if (Model.DraftDifferent){<span class="p-tag p-tag--warn" data-draft-badge>Draft differs from the published version</span>}
+    @if (Model.StorefrontAddress is { } address){<a class="p-link" href="@address" target="_blank" rel="noopener">View on site ↗</a>}
+  </div>
+  <div class="p-acts">
+    @if (post){<a class="p-btn p-btn--ghost p-btn--sm" href="/admin/blog">← Blog</a>}
+    else {<a class="p-btn p-btn--ghost p-btn--sm" href="/admin/pages">← Pages</a>}
+  </div>
+</div>
+
+<form method="post" id="page-form" class="p-editor" data-page-form data-single-section="@(singleSection ? "1" : "0")"
+      data-document-address="@Url.Page(null, "Document", new { id = k.Id })" data-document-part="@DocumentStore.PartSize" data-document-limit="@DocumentStore.MaxSize" data-document-warning="@DocumentStore.WarningSize" novalidate>
+  <input type="hidden" name="Version" value="@Model.Version">
+  <input type="hidden" name="BasicVersionId" value="@Model.BasicVersionId">
+
+  <div class="p-plain" data-plain>
+    <aside class="p-plain__list p-card" aria-label="Sections">
+      <div class="p-card__h"><h2>Sections <span class="p-mono" data-section-count>@sections.Count</span></h2></div>
+      <p class="p-hint">Change the order by dragging the handle or with the arrows. Click a section to open its form on the right.</p>
+      <ol class="p-sort p-section-list" data-sort data-section-list aria-label="Page sections">
+        @foreach (var b in sections)
+        {
+            var id = SectionSchema.Text(b["id"]) ?? "";
+            var type = SectionSchema.Site.Find(SectionSchema.Text(b["type"]));
+            var hidden = b["hidden"] is JsonValue g && g.TryGetValue<bool>(out var gz) && gz;
+            <partial name="_SectionRowList" model="new SectionFormModel(type, id, b, hidden, Model.Context)" />
+        }
+      </ol>
+      <p class="p-hint" data-section-empty hidden="@(sections.Count > 0)">This page has no sections yet. Add one below.</p>
+      <div class="p-section-add">
+        <label for="section-add-type">Add section</label>
+        <div class="p-section-add__row">
+          <select class="p-input p-select" id="section-add-type" data-section-add-type>
+            @foreach (var t in Model.AddableTypes){<option value="@t.Key">@t.Label</option>}
+          </select>
+          <button class="p-btn p-btn--ghost p-btn--sm" type="button" data-section-add>Add</button>
+        </div>
+        @if (singleSection){<p class="p-hint">A shared section page has exactly one section.</p>}
+      </div>
+    </aside>
+
+    <section class="p-plain__form p-card" aria-label="Section form" data-section-forms>
+      <p class="p-hint" data-selection-none hidden="@(sections.Count > 0)">Choose a section on the left or add a new one.</p>
+      @foreach (var b in sections)
+      {
+          var id = SectionSchema.Text(b["id"]) ?? "";
+          var type = SectionSchema.Site.Find(SectionSchema.Text(b["type"]));
+          if (type is null) { continue; }
+          var hidden = b["hidden"] is JsonValue g && g.TryGetValue<bool>(out var gz) && gz;
+          <partial name="_SectionForm" model="new SectionFormModel(type, id, b, hidden, Model.Context)" />
+      }
+    </section>
+  </div>
+
+  @* Section templates: "Add section" and "Copy" are built from them (__ID__ is replaced with a new id). Template content does not run when the page loads. *@
+  @foreach (var t in Model.AddableTypes)
+  {
+      var template = SectionForm.Default(t, SectionForm.SectionCode);
+      <template data-section-template="@t.Key">
+        <partial name="_SectionRowList" model="new SectionFormModel(t, SectionForm.SectionCode, template, false, Model.Context)" />
+        <partial name="_SectionForm" model="new SectionFormModel(t, SectionForm.SectionCode, template, false, Model.Context)" />
+      </template>
+  }
+
+  <div class="p-sticky p-page-action">
+    <div class="p-page-action__not">
+      <label class="p-sr" for="version-note">Version note</label>
+      <input class="p-input" id="version-note" name="VersionNote" maxlength="500" placeholder="Version note (optional): what changed?" value="@Model.VersionNote">
+    </div>
+    <div class="p-acts">
+      <span class="p-hint p-page-action__dirty" data-dirty hidden>Unsaved changes</span>
+      @if (previewVar)
+      {
+        <a class="p-btn p-btn--ghost p-btn--sm" href="/admin/preview/page/@k.Id" target="_blank" rel="noopener" title="Shows the saved draft (or the published version if there is no draft) with the storefront layout">Preview</a>
+      }
+      <button class="p-btn p-btn--ghost" type="submit" asp-page-handler="Draft">Save draft</button>
+      <button class="p-btn p-btn--teal" type="submit" asp-page-handler="Publish" data-confirmation-needed
+              data-confirmation-title-text="@(post ? "Publish this post?" : "Publish this page?")"
+              data-confirmation-summary-text="@(post ? "The form is saved as it is and the post is visible on the site right away (on the publication date if it is in the future)." : "The form is saved as it is and the page is visible on the site right away.")">Publish</button>
+    </div>
+  </div>
+</form>
+
+@if (post)
+{
+<section class="p-card" id="page-info" aria-labelledby="page-info-title">
+  <div class="p-card__h"><h2 id="page-info-title">Post details</h2><span class="p-tag">Applied immediately</span></div>
+  <p class="p-hint">Title, address, summary, cover, author and date are not part of the draft: they apply as soon as you save (if the post is published, the site changes right away).</p>
+  <form method="post" asp-page-handler="Feature" class="p-form" id="feature-form" novalidate>
+    <input type="hidden" name="Version" value="@Model.Version">
+    <div class="p-row">
+      <div class="p-field">
+        <label for="oz-title">Post title</label>
+        <input class="p-input" id="oz-title" name="Feature.Title" value="@Model.Feature.Title" maxlength="@CommerceDb.ShortText" help="The post title (h1), shown on the blog list card and in the panel list." empty="Cannot be saved." />
+      </div>
+      <div class="p-field">
+        <label for="oz-slug">Post address</label>
+        <input class="p-input" id="oz-slug" name="Feature.Slug" value="@Model.Feature.Slug" maxlength="@PageAddresses.MaxSlugLength" spellcheck="false" autocomplete="off"
+               help="Lowercase letters, digits and dashes: the post opens at /blog/@(Model.Feature.Slug ?? "address"). If it changes, the old address redirects to the new one (301)." empty="Cannot be saved." />
+      </div>
+    </div>
+    <div class="p-field">
+      <label for="oz-summary">Summary</label>
+      <textarea class="p-input p-area" id="oz-summary" name="Feature.Summary" rows="3" maxlength="@BlogRules.SummaryMaxLength" help="Shown on the blog list card, and in search results when the search description is empty. One or two sentences." empty="Can stay empty in a draft; a post without a summary cannot be published.">@Model.Feature.Summary</textarea>
+    </div>
+    <div class="p-field">
+      <label for="oz-cover">Cover image</label>
+      <div class="p-image-field" data-image-field data-width="1440">
+        <img class="p-image-field__preview" src="@(string.IsNullOrEmpty(Model.Feature.CoverImage) ? null : Model.Feature.CoverImage)" alt="" loading="lazy" hidden="@string.IsNullOrEmpty(Model.Feature.CoverImage)">
+        <div class="p-image-field__check">
+          <input class="p-input" id="oz-cover" name="Feature.CoverImage" value="@Model.Feature.CoverImage" maxlength="@CommerceDb.PathLength" spellcheck="false" autocomplete="off"
+                 help="A landscape image; it is cropped to 16:10 in the list and 16:9 on the post. The focus point is chosen on the Media screen." empty="Can stay empty in a draft; a post without a cover cannot be published." data-image-path />
+          <div class="p-acts">
+            <button class="p-btn p-btn--ghost p-btn--sm" type="button" data-media-select>Choose from media</button>
+            <button class="p-btn p-btn--ghost p-btn--sm" type="button" data-image-clear>Remove</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="p-row">
+      <div class="p-field">
+        <label for="oz-author">Author</label>
+        <input class="p-input" id="oz-author" name="Feature.Author" value="@Model.Feature.Author" maxlength="@BlogRules.AuthorMaxLength" autocomplete="off"
+               help="Shown at the start of the post next to the date." empty="The author line is not shown." />
+      </div>
+      <div class="p-field">
+        <label for="oz-date">Publication date</label>
+        <input class="p-input" type="datetime-local" id="oz-date" name="Feature.PublicationDate" value="@Model.Feature.PublicationDate"
+               help="The date shown in the list and on the post; sorting uses it too. If you pick a future date, the post stays off the site until then (scheduled publication). A past date is allowed. Turkey time." empty="The time of the first publication is used." />
+      </div>
+    </div>
+    <div class="p-row">
+      <div class="p-field">
+        <label for="oz-meta-title">Search engine title</label>
+        <input class="p-input" id="oz-meta-title" name="Feature.MetaTitle" value="@Model.Feature.MetaTitle" maxlength="@CommerceDb.ShortText" help="Shown in search results and in the browser tab." empty="The post title and the site name are used." />
+      </div>
+      <div class="p-field">
+        <label for="oz-meta-description">Search engine description</label>
+        <textarea class="p-input p-area" id="oz-meta-description" name="Feature.MetaDescription" rows="2" maxlength="512" help="Shown under the title in search results (up to 160 characters stay readable)." empty="The summary is used.">@Model.Feature.MetaDescription</textarea>
+      </div>
+    </div>
+    <div class="p-field">
+      <label for="oz-image">Share image</label>
+      <div class="p-image-field" data-image-field data-width="1200">
+        <img class="p-image-field__preview" src="@(string.IsNullOrEmpty(Model.Feature.ShareImage) ? null : Model.Feature.ShareImage)" alt="" loading="lazy" hidden="@string.IsNullOrEmpty(Model.Feature.ShareImage)">
+        <div class="p-image-field__check">
+          <input class="p-input" id="oz-image" name="Feature.ShareImage" value="@Model.Feature.ShareImage" maxlength="@CommerceDb.PathLength" spellcheck="false" autocomplete="off"
+                 help="The image shown when the post link is shared." empty="The cover image is used." data-image-path />
+          <div class="p-acts">
+            <button class="p-btn p-btn--ghost p-btn--sm" type="button" data-media-select>Choose from media</button>
+            <button class="p-btn p-btn--ghost p-btn--sm" type="button" data-image-clear>Remove</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <label class="p-roles"><input class="p-check" type="checkbox" name="Feature.Active" value="true" checked="@Model.Feature.Active"> Post active (an inactive post returns 404 on the site)<input type="hidden" name="Feature.Active" value="false"></label>
+    <div><button class="p-btn p-btn--teal" type="submit">Save post details</button></div>
+  </form>
+</section>
+}
+else
+{
+<section class="p-card" id="page-info" aria-labelledby="page-info-title">
+  <div class="p-card__h"><h2 id="page-info-title">Page details</h2><span class="p-tag">Applied immediately</span></div>
+  <p class="p-hint">Title, address and search engine texts are not part of the draft: they apply on the site as soon as you save.</p>
+  <form method="post" asp-page-handler="Feature" class="p-form" id="feature-form" novalidate>
+    <input type="hidden" name="Version" value="@Model.Version">
+    <div class="p-row">
+      <div class="p-field">
+        <label for="oz-title">Page name</label>
+        <input class="p-input" id="oz-title" name="Feature.Title" value="@Model.Feature.Title" maxlength="@CommerceDb.ShortText" help="The page title (h1) and the panel list." empty="Cannot be saved." />
+      </div>
+      @if (k.Type == PageType.Free)
+      {
+        <div class="p-field">
+          <label for="oz-slug">Page address</label>
+          <input class="p-input" id="oz-slug" name="Feature.Slug" value="@Model.Feature.Slug" maxlength="@PageAddresses.MaxSlugLength" spellcheck="false" autocomplete="off"
+                 help="Lowercase letters, digits and dashes: the page opens at /@(Model.Feature.Slug ?? "address"). If it changes, the old address redirects to the new one (301)." empty="Cannot be saved." />
+        </div>
+      }
+      else
+      {
+        <div class="p-field">
+          <label>Page address</label>
+          <p><code>@(StorefrontContent.PageAddress(new StorefrontPage(k.Id, k.Key, k.Type, k.Slug, k.Title, null, null, null, [])) ?? "Shared section: has no address of its own")</code></p>
+          <p class="p-hint">The address of this page is fixed in the code of the site and cannot be changed.</p>
+        </div>
+      }
+    </div>
+    <div class="p-row">
+      <div class="p-field">
+        <label for="oz-meta-title">Search engine title</label>
+        <input class="p-input" id="oz-meta-title" name="Feature.MetaTitle" value="@Model.Feature.MetaTitle" maxlength="@CommerceDb.ShortText" help="Shown in search results and in the browser tab." empty="The page name and the site name are used." />
+      </div>
+      <div class="p-field">
+        <label for="oz-meta-description">Search engine description</label>
+        <textarea class="p-input p-area" id="oz-meta-description" name="Feature.MetaDescription" rows="2" maxlength="512" help="Shown under the title in search results (up to 160 characters stay readable)." empty="The intro sentence of the page (when it is ready) or the site description is used.">@Model.Feature.MetaDescription</textarea>
+      </div>
+    </div>
+    <div class="p-field">
+      <label for="oz-image">Share image</label>
+      <div class="p-image-field" data-image-field data-width="1200">
+        <img class="p-image-field__preview" src="@(string.IsNullOrEmpty(Model.Feature.ShareImage) ? null : Model.Feature.ShareImage)" alt="" loading="lazy" hidden="@string.IsNullOrEmpty(Model.Feature.ShareImage)">
+        <div class="p-image-field__check">
+          <input class="p-input" id="oz-image" name="Feature.ShareImage" value="@Model.Feature.ShareImage" maxlength="@CommerceDb.PathLength" spellcheck="false" autocomplete="off"
+                 help="The image shown when the page link is shared." empty="The default share image from the Settings screen is used." data-image-path />
+          <div class="p-acts">
+            <button class="p-btn p-btn--ghost p-btn--sm" type="button" data-media-select>Choose from media</button>
+            <button class="p-btn p-btn--ghost p-btn--sm" type="button" data-image-clear>Remove</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    @if (k.Type != PageType.Home)
+    {
+      <label class="p-roles"><input class="p-check" type="checkbox" name="Feature.Active" value="true" checked="@Model.Feature.Active"> Page active (an inactive page returns 404 on the site)<input type="hidden" name="Feature.Active" value="false"></label>
+    }
+    else
+    {
+      <input type="hidden" name="Feature.Active" value="true">
+    }
+    <div><button class="p-btn p-btn--teal" type="submit">Save page details</button></div>
+  </form>
+</section>
+}
+
+<section class="p-card" id="versions" aria-labelledby="versions-title">
+  <div class="p-card__h"><h2 id="versions-title">Versions <span class="p-mono">@Model.Versions.Count</span></h2></div>
+  <p class="p-hint">A published version never changes. "Restore this version" creates a new draft from the content of the selected version; the published page stays the same until you publish.</p>
+  @if (Model.Versions.Count == 0)
+  {
+    <p class="p-hint">This page has no versions yet. They appear here after you save the first draft.</p>
+  }
+  else
+  {
+    <table class="p-table p-table--frequent">
+      <thead><tr><th>Version</th><th>Date</th><th>Saved by</th><th>Note</th><th>Section</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      @foreach (var s in Model.Versions)
+      {
+        <tr>
+          <td data-label="Version">#@s.Id</td>
+          <td data-label="Date">@Time(s.Date)</td>
+          <td data-label="Saved by">@s.Performer</td>
+          <td data-label="Note">@(s.Not ?? "—")</td>
+          <td data-label="Section">@s.SectionCount</td>
+          <td data-label="Status">
+            @if (s.Published){<span class="p-tag p-tag--ok">Published</span>}
+            @if (s.Draft){<span class="p-tag p-tag--warn">Draft</span>}
+          </td>
+          <td class="p-num">
+            <div class="p-acts">
+              <a class="p-btn p-btn--ghost p-btn--sm" href="/admin/preview/page/@k.Id?version=@s.Id" target="_blank" rel="noopener">Preview</a>
+              @if (!s.Published && !s.Draft)
+              {
+                <form method="post" asp-page-handler="ReturnToVersion" asp-route-versionId="@s.Id" data-confirmation data-confirmation-title="Restore this version?"
+                      data-confirmation-summary="@($"The content of version #{s.Id} becomes a new draft. The published page does not change; the draft is not visible on the site until you publish it.")">
+                  <input type="hidden" name="Version" value="@Model.Version">
+                  <button class="p-btn p-btn--ghost p-btn--sm" type="submit">Restore this version</button>
+                </form>
+              }
+            </div>
+          </td>
+        </tr>
+      }
+      </tbody>
+    </table>
+  }
+</section>
+
+<partial name="_PickerWindow" />

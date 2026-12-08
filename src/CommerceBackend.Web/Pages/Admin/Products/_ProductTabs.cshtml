@@ -1,0 +1,18 @@
+@model CommerceBackend.Web.Pages.Admin.Products.ProductTabModel
+@using CommerceBackend.Web.Pages.Admin.Products
+@* Tab bar of the product editor: each tab is a separate page (/admin/products/{id}/{tab}). It scrolls horizontally on narrow screens. *@
+@{ var b = Model.Title!; var (status, statusClass) = ProductListModel.Status(b.Active, b.Temporary); }
+<div class="p-product-parent">
+  <div class="p-product-parent__status">
+    @* The status label comes from the same place as the product list: Published / Temporary / Inactive. *@
+    <span class="@statusClass">@status</span>
+    @if (b.ManufacturerCode is { Length: > 0 } code) {<span class="p-mono">@code</span>} else {<span class="p-mono">Added manually</span>}
+  </div>
+  @if (b.Active) {<a class="p-btn p-btn--ghost p-btn--sm" href="/product/@b.Slug" target="_blank">View on storefront ↗</a>}
+</div>
+<nav class="p-tabs" aria-label="Product tabs">
+  @foreach (var (tab, _, label) in ProductTabs.All)
+  {
+    <a class="p-tab@(tab == Model.Tab ? " is-on" : "")" href="@ProductTabs.Address(b.Id, tab)" aria-current="@(tab == Model.Tab ? "page" : null)">@label</a>
+  }
+</nav>

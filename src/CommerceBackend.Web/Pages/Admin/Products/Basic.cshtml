@@ -1,0 +1,168 @@
+@page "/admin/products/{id:int}/basic"
+@model BasicModel
+@{
+    ViewData["Title"] = Model.Title!.Name; ViewData["Kicker"] = "Product edit · Basic"; ViewData["Menu"] = "product";
+    var b = Model.Title!;
+    var k = Model.Check;
+    var published = b.Active && !b.Temporary;
+    var productPath = ProductPublish.ProductPath(b.Slug);
+}
+<link rel="stylesheet" href="~/css/panel-product.css" asp-append-version="true">
+<script src="~/js/panel-product.js" asp-append-version="true" defer></script>
+<script src="~/js/panel-rich-text.js" asp-append-version="true" defer></script>
+<partial name="_ProductTabs" model="Model" />
+
+@if (Model.DigitWarning is string warning)
+{
+  <p class="p-alert p-alert--warning" role="note">@warning</p>
+}
+
+<div class="p-product-layout">
+  <form method="post" class="p-card p-form" novalidate>
+    <input type="hidden" name="Version" value="@Model.Version">
+    <div class="p-field">
+      <label for="Form_Name">Product name</label>
+      <input class="p-input" asp-for="Form.Name" maxlength="200" required help="Shown as the product title on the storefront." empty="Not saved; a name is required.">
+    </div>
+    <div class="p-field">
+      <label for="Form_Slug">Address (slug)</label>
+      <div class="p-prefix"><span class="p-prefix__text">/product/</span><input class="p-input" asp-for="Form.Slug" maxlength="200" autocomplete="off" spellcheck="false"
+        help="Lowercase letters, digits and dashes; Turkish letters are converted automatically. If you change it, the old address redirects permanently (301) to the new one, so old links keep working."
+        empty="Generated from the product name."></div>
+    </div>
+    <div class="p-row">
+      <div class="p-field">
+        <label for="Form_Marka">Brand</label>
+        <input class="p-input" asp-for="Form.Marka" maxlength="256" empty="Shown as the brand on the storefront; defaults to the company name.">
+      </div>
+      <div class="p-field">
+        <label for="Form_ManufacturerCode">Manufacturer code</label>
+        <input class="p-input p-code" asp-for="Form.ManufacturerCode" maxlength="64" autocomplete="off" spellcheck="false"
+          help="For example KIVA 01. When filled it must be unique and is stored in one normal form (“kiva-01” becomes “KIVA 01”). The price list tool finds the product by this code; if you change it, the next price list run looks for the new code."
+          empty="The product counts as added manually; the price list tool does not touch it.">
+      </div>
+    </div>
+    <div class="p-field">
+      <label for="Form_ShortDescription">Short description</label>
+      <textarea class="p-area p-area--short" asp-for="Form.ShortDescription" maxlength="1000"
+        help="Shown under the title on the product page; the first sentence is also used as the search description (can be changed on the SEO tab). Do not write prices or percentages."
+        empty="A short intro generated from the category is shown."></textarea>
+    </div>
+    <div class="p-field">
+      <label for="Form_Description">Description</label>
+      <textarea class="p-area p-area--long" asp-for="Form.Description" data-rich-text
+        help="The “Product description” section of the product page. Bold, italic, headings, lists and links are available; other formatting is removed on save. A description under 50 words gives a warning in the publication check."
+        empty="The short description is shown."></textarea>
+    </div>
+    <div class="p-row">
+      <div class="p-field">
+        <label for="Form_SalesType">Sales type</label>
+        <select class="p-select" asp-for="Form.SalesType" help="Quote-only products show no price on the storefront, only a “Request a quote” button.">
+          <option value="Sales">For sale (with price)</option>
+          <option value="QuoteRequest">Quote only</option>
+        </select>
+      </div>
+      <div class="p-field">
+        <label for="Form_ShippingClass">Shipping class</label>
+        <select class="p-select" asp-for="Form.ShippingClass" help="Products that need freight cannot be bought directly; they go through the quote flow.">
+          <option value="ShipsByCourier">Standard shipping</option>
+          <option value="FreightRequired">Freight required</option>
+          <option value="OnlyQuote">Quote only</option>
+        </select>
+      </div>
+    </div>
+    <div class="p-row">
+      <div class="p-field">
+        <label for="Form_WarrantyDurationMonth">Warranty duration (month)</label>
+        <input class="p-input" asp-for="Form.WarrantyDurationMonth" type="number" min="0" max="120" inputmode="numeric">
+      </div>
+      <div class="p-field p-field--box">
+        <label class="p-box"><input class="p-check" asp-for="Form.IsBundle"> This product is a bundle</label>
+        <p class="p-hint">Parts are added on the “Bundle parts” tab.</p>
+      </div>
+    </div>
+    <div class="p-field p-field--box">
+      <label class="p-box"><input class="p-check" asp-for="Form.WithdrawalException" data-show="#withdrawal-justification"> Withdrawal exception (made to order)</label>
+      <p class="p-hint">Only for products made to measure or to order. Choosing a swatch color does not count as an exception.</p>
+    </div>
+    <div class="p-field" id="withdrawal-justification">
+      <label for="Form_ExceptionJustification">Exception justification</label>
+      <textarea class="p-area p-area--short" asp-for="Form.ExceptionJustification" maxlength="1000"
+        empty="If the exception is checked this cannot be empty; a justification is required."></textarea>
+    </div>
+    <fieldset class="p-field p-categories">
+      <legend>Categories</legend>
+      <p class="p-hint">The product is listed in every category you check. The primary category is used for the breadcrumb and the main list; if it is inactive, the product cannot be published.</p>
+      <div class="p-categories__list">
+        @foreach (var kat in Model.AllCategories)
+        {
+          var selected = Model.Form.Categories.Contains(kat.Id);
+          <div class="p-category">
+            <label class="p-box"><input type="checkbox" class="p-check" name="Form.Categories" value="@kat.Id" checked="@selected"> @kat.Label@if (!kat.Active) {<span class="p-tag">Inactive</span>}</label>
+            <label class="p-box p-category__primary"><input type="radio" name="Form.PrimaryCategory" value="@kat.Id" checked="@(Model.Form.PrimaryCategory == kat.Id)"> Primary</label>
+          </div>
+        }
+      </div>
+    </fieldset>
+    <div class="p-form__alt">
+      <button class="p-btn p-btn--teal" type="submit">Save</button>
+      <span class="p-hint">Saving is one operation: either everything is written or nothing.</span>
+    </div>
+  </form>
+
+  <aside class="p-card p-publication" aria-labelledby="publication-title">
+    <div class="p-card__h"><h2 id="publication-title">Publication status</h2>
+      @{ var (status, statusClass) = ProductListModel.Status(b.Active, b.Temporary); }<span class="@statusClass">@status</span>
+    </div>
+    <ul class="p-check">
+      @foreach (var m in k.Articles)
+      {
+        var klass = m.Passed ? "is-done" : m.Level == CheckLevel.Block ? "is-block" : "is-warning";
+        var marker = m.Passed ? "✓" : m.Level == CheckLevel.Block ? "✗" : "!";
+        <li class="p-check__m @klass">
+          <span class="p-check__i" aria-hidden="true">@marker</span>
+          <span>
+            <span class="p-sr">@(m.Passed ? "Done:" : m.Level == CheckLevel.Block ? "Block:" : "Warning:")</span>
+            @m.Text
+            @if (!m.Passed && m.Tab != ProductTab.Basic) {<a class="p-link" href="@ProductTabs.Address(b.Id, m.Tab)">Fix</a>}
+          </span>
+        </li>
+      }
+    </ul>
+    @if (!published)
+    {
+      <form method="post" asp-page-handler="PublishTake" data-confirmation data-confirmation-title="Publish this product?"
+            data-confirmation-summary="@($"{b.Name} becomes visible on the storefront{(b.Active ? "" : $"; the redirect at {productPath} is turned off")}.")">
+        <input type="hidden" name="Version" value="@Model.Version">
+        <button class="p-btn p-btn--teal" type="submit" disabled="@(!k.Ready)">Publish</button>
+        @if (!k.Ready) {<p class="p-hint">The product can be published once the red items are done.</p>}
+      </form>
+    }
+    @if (Model.InactiveRedirect is string direction)
+    {
+      <p class="p-hint">The product is inactive: <span class="p-code">@productPath</span> redirects to <a class="p-link" href="@direction" target="_blank">@direction</a>.</p>
+    }
+    @if (b.Active)
+    {
+      <details class="p-inactive" open="@(Model.Error is not null && Request.Query["handler"] == "InactiveTake")">
+        <summary>Unpublish…</summary>
+        <form method="post" asp-page-handler="InactiveTake" class="p-form" data-confirmation data-confirmation-title="Unpublish this product?"
+              data-confirmation-summary="@($"{b.Name} is hidden on the storefront; {productPath} redirects (301) to the address you choose. The redirect turns off by itself when the product is published again.")">
+          <input type="hidden" name="Version" value="@Model.Version">
+          <fieldset class="p-target">
+            <legend>Where should this address go?</legend>
+            @foreach (var (kid, name, slug, primary) in Model.TargetCategories)
+            {
+              var value = "category:" + kid;
+              <label class="p-box"><input type="radio" name="Target" value="@value" checked="@(Model.Target == value)"> Category @name@(primary ? " (primary)" : "") <span class="p-code">/products/@slug</span></label>
+            }
+            <label class="p-box"><input type="radio" name="Target" value="products" checked="@(Model.Target == "products")"> All products <span class="p-code">/products</span></label>
+            <label class="p-box"><input type="radio" name="Target" value="address" checked="@(Model.Target == "address")" data-target-address> Another address</label>
+            <input class="p-input p-code" name="TargetAddress" value="@Model.TargetAddress" placeholder="/product/new-model" aria-label="Redirect target address" maxlength="512" autocomplete="off" spellcheck="false">
+          </fieldset>
+          <button class="p-btn p-btn--ghost" type="submit">Unpublish</button>
+        </form>
+      </details>
+    }
+  </aside>
+</div>

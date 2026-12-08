@@ -1,0 +1,170 @@
+@page "/admin/products/csv"
+@model CsvModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Price and stock CSV"; ViewData["Kicker"] = "Catalog"; ViewData["Menu"] = "csv";
+    ViewData["Sub"] = "Download the variants to Excel, edit prices and stock, and upload the file again. The preview shows only changed cells; if any row is faulty, nothing is written.";
+    var tr = CultureInfo.GetCultureInfo("tr-TR");
+    string Number(int n) => n.ToString("N0", tr);
+    var f = Model.Filter;
+    var plan = Model.Plan;
+    var filterVar = f.Parameters().Any();
+}
+<link rel="stylesheet" href="~/css/panel-bulk.css" asp-append-version="true">
+
+<section class="p-card p-csv-card" aria-labelledby="export-title">
+  <div class="p-card__h"><h2 id="export-title">1. Export</h2></div>
+  <form method="get" action="/admin/products/csv" class="p-form">
+    @foreach (var (k, v) in f.Parameters().Where(p => p.Key is not ("q" or "category" or "status")))
+    {
+      <input type="hidden" name="@k" value="@v">
+    }
+    <div class="p-row3">
+      <div class="p-field">
+        <label for="csv-q">Search</label>
+        <input id="csv-q" class="p-input" type="search" name="q" value="@f.Q" maxlength="100" autocomplete="off"
+               help="Product name, manufacturer code or stock code (same as the search on the product list)." empty="All products." />
+      </div>
+      <div class="p-field">
+        <label for="csv-category">Category</label>
+        <select id="csv-category" class="p-select" name="category">
+          <option value="">All</option>
+          @foreach (var k in Model.Categories)
+          {
+            <option value="@k.Id" selected="@(f.Category == k.Id)">@k.Label@(k.Active ? "" : " (inactive)")</option>
+          }
+        </select>
+      </div>
+      <div class="p-field">
+        <label for="csv-status">Status</label>
+        <select id="csv-status" class="p-select" name="status">
+          <option value="">All (inactive and temporary included)</option>
+          <option value="published" selected="@(f.Status == "published")">Published</option>
+          <option value="temporary" selected="@(f.Status == "temporary")">Temporary</option>
+          <option value="inactive" selected="@(f.Status == "inactive")">Inactive</option>
+        </select>
+      </div>
+    </div>
+    <div class="p-bulk-buttons">
+      <button class="p-btn p-btn--ghost" type="submit">Filter</button>
+      @if (filterVar)
+      {
+        <a class="p-link" href="/admin/products/csv">Clear filter</a>
+        <a class="p-link" href="@Model.ListAddress()">View in product list</a>
+      }
+    </div>
+  </form>
+  <div class="p-bulk-buttons p-csv-download">
+    <a class="p-btn p-btn--teal" href="@Model.DownloadAddress()" download>Download CSV: @Number(Model.ProductCount) products, @Number(Model.VariantCount) variants</a>
+  </div>
+  <p class="p-hint">Columns: VariantId; ManufacturerCode; StockCode; ProductName; VariantName; GrossPrice; VatRate; StockCount; StockStatus; DeadlineDay; Active. The separator is a semicolon, so the file opens correctly in Turkish-locale Excel on double click (UTF-8). Prices include VAT, with a decimal comma.</p>
+</section>
+
+<section class="p-card p-csv-card" aria-labelledby="import-title">
+  <div class="p-card__h"><h2 id="import-title">2. Import</h2></div>
+  <form method="post" asp-page-handler="Preview" enctype="multipart/form-data" class="p-form p-csv-file">
+    <div class="p-field">
+      <label for="csv-file">Edited CSV file</label>
+      <input id="csv-file" class="p-input" type="file" name="UploadedFile" accept=".csv,text/csv"
+             help="Rows are matched by stock code, or by VariantId when the stock code is empty. Only the price, VAT, stock count, stock status, deadline and active columns are written; the name and code columns are for information. Columns missing from the file are left alone."
+             empty="No preview is made." />
+    </div>
+    <div class="p-bulk-buttons">
+      <button class="p-btn" type="submit">Preview</button>
+      <span class="p-hint">The preview changes nothing. At most @(CsvModel.MaxFileSize / 1024 / 1024) MB.</span>
+    </div>
+  </form>
+</section>
+
+@if (plan is not null)
+{
+<section class="p-card p-bulk-preview" aria-labelledby="preview-title">
+  <div class="p-card__h"><h2 id="preview-title">Preview: @Model.FileName</h2></div>
+  <div class="p-bulk-effect">
+    <div class="p-stat"><span class="p-mono">Rows read</span><b>@Number(plan.ReadRow)</b><small>matching @Number(plan.MatchingRow)</small></div>
+    <div class="p-stat"><span class="p-mono">Cells to change</span><b>@Number(plan.Faulty ? 0 : plan.Changes.Count)</b><small>@Number(plan.ChangedVariant) variant, @Number(plan.ChangedProduct) product</small></div>
+    <div class="p-stat"><span class="p-mono">Faulty rows</span><b>@Number(plan.Errors.Count)</b><small>@(plan.Faulty ? "nothing will be written" : "none")</small></div>
+  </div>
+  @if (plan.IgnoredColumns.Count > 0)
+  {
+    <p class="p-hint">Unrecognized columns were ignored: @string.Join(", ", plan.IgnoredColumns).</p>
+  }
+
+  @if (plan.Faulty)
+  {
+    <div class="p-alert p-alert--bad" role="alert">
+      <span><b>Nothing will be written.</b> There are @Number(plan.Errors.Count) issues; download the report, fix the file and upload it again.</span>
+      <form method="post" asp-page-handler="Report" class="p-csv-report">
+        <input type="hidden" name="Upload" value="@Model.Upload">
+        <input type="hidden" name="FileName" value="@Model.FileName">
+        <button class="p-btn p-btn--ghost p-btn--sm" type="submit">Download error report</button>
+      </form>
+    </div>
+    <table class="p-table p-table--frequent p-csv-error">
+      <thead><tr><th>Row</th><th>Stock code / VariantId</th><th>Issue</th></tr></thead>
+      <tbody>
+      @foreach (var h in plan.Errors.Take(100))
+      {
+        <tr><td data-label="Row">@(h.Row == 0 ? "file" : h.Row.ToString(tr))</td><td data-label="Stock code / VariantId">@(h.Key ?? "—")</td><td data-label="Issue">@h.Issue</td></tr>
+      }
+      </tbody>
+    </table>
+    @if (plan.Errors.Count > 100)
+    {
+      <p class="p-hint">Showing the first 100 issues; the report has all of them.</p>
+    }
+  }
+  else if (plan.Empty)
+  {
+    <p class="p-alert">No changed cells: the values in the file match the current data.</p>
+  }
+  else
+  {
+    <h3 class="p-bulk-h3">@(plan.Changes.Count > 200 ? $"First 200 changes (total {Number(plan.Changes.Count)})" : $"Changed cells ({Number(plan.Changes.Count)})")</h3>
+    <table class="p-table p-table--frequent p-bulk-rows">
+      <thead><tr><th>Row</th><th>Product</th><th>Variant</th><th>Field</th><th>Old</th><th>New</th></tr></thead>
+      <tbody>
+      @foreach (var d in plan.Changes.Take(200))
+      {
+        <tr data-variant="@d.VariantId">
+          <td data-label="Row">@d.Row</td>
+          <td data-label="Product">@d.Product</td>
+          <td data-label="Variant">@d.Variant</td>
+          <td data-label="Field">@d.Field</td>
+          <td data-label="Old"><span class="p-old">@d.Old</span></td>
+          <td data-label="New"><span class="p-diff-new">@d.New</span></td>
+        </tr>
+      }
+      </tbody>
+    </table>
+
+    @if (plan.LowPrices.Count > 0)
+    {
+      <div class="p-alert p-alert--bad p-bulk-warning" role="alert">
+        <p><b>Low price warning.</b> The prices of these variants are below half the median of the product's other active variants:</p>
+        <ul>
+        @foreach (var d in plan.LowPrices.Take(20))
+        {
+          <li>@d</li>
+        }
+        </ul>
+      </div>
+    }
+
+    <form method="post" asp-page="/Admin/Products/Csv" class="p-bulk-apply" data-confirmation data-confirmation-title="Import this CSV?"
+          data-confirmation-summary="@($"{Number(plan.Changes.Count)} cells will change in {Number(plan.ChangedVariant)} variants ({Number(plan.ChangedProduct)} products). Written in one transaction and cannot be undone.")">
+      <input type="hidden" name="Upload" value="@Model.Upload">
+      <input type="hidden" name="FileName" value="@Model.FileName">
+      <input type="hidden" name="Fingerprint" value="@plan.Fingerprint">
+      @if (plan.LowPrices.Count > 0)
+      {
+        <label class="p-bulk-box"><input type="checkbox" class="p-check" name="LowPriceConfirmation" value="true"> I confirm the low prices</label>
+      }
+      <div class="p-bulk-buttons">
+        <button class="p-btn p-btn--teal" type="submit">Import</button>
+        <span class="p-hint">Exactly what the preview shows is written; if the data changed in between, nothing is written.</span>
+      </div>
+    </form>
+  }
+</section>
+}

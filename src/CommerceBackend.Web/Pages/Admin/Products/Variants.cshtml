@@ -1,0 +1,113 @@
+@page "/admin/products/{id:int}/variants"
+@model VariantsModel
+@using CommerceBackend.Web.Shared
+@{
+    ViewData["Title"] = Model.Title!.Name; ViewData["Kicker"] = "Product edit · Variants and price"; ViewData["Menu"] = "product";
+    var quote = Model.SalesType == SalesType.QuoteRequest;
+}
+<link rel="stylesheet" href="~/css/panel-product.css" asp-append-version="true">
+<script src="~/js/panel-product.js" asp-append-version="true" defer></script>
+<partial name="_ProductTabs" model="Model" />
+
+<form method="post" class="p-form" novalidate data-vat-account>
+  <input type="hidden" name="Version" value="@Model.Version">
+  <div class="p-card">
+    <div class="p-card__h">
+      <h2>Variants</h2>
+      @if (quote) {<span class="p-tag p-tag--teal">Quote-only: no price is shown on the storefront</span>}
+    </div>
+    <p class="p-hint p-variant__not">The single source of the price is the variant's VAT included price; cards, the product page and search data all read it. Variants are never deleted: to take one off sale, uncheck “Active”. Change the order with the handle or the ↑ ↓ buttons; the first active variant is the default on the storefront.</p>
+    @if (Model.Variants.Count == 0)
+    {
+      <p class="p-alert p-alert--warning">This product has no variants. Even a single-variant product needs one variant: add it below (for example “Standard”).</p>
+    }
+    <ol class="p-sort p-variants" data-sort>
+      @for (var i = 0; i < Model.Variants.Count; i++)
+      {
+        var g = Model.Variants[i];
+        <li class="p-sort__item p-variant@(g.Active ? "" : " is-inactive")" data-sort-item data-sort-name="@g.Name">
+          <button type="button" class="p-sort__hold" data-sort-handle aria-label="Move: @g.Name">⋮⋮</button>
+          <input type="hidden" name="Order" value="@g.Id">
+          <input type="hidden" name="Variants[@i].Id" value="@g.Id">
+          <div class="p-variant__fields">
+            <div class="p-field p-variant__name"><label for="v@(i)-name">Name</label><input id="v@(i)-name" class="p-input" name="Variants[@i].Name" value="@g.Name" maxlength="256" required></div>
+            <div class="p-field"><label for="v@(i)-dimension">Dimension</label><input id="v@(i)-dimension" class="p-input" name="Variants[@i].Dimension" value="@g.Dimension" maxlength="256" placeholder="240 × 100 × 75 cm"></div>
+            <div class="p-field"><label for="v@(i)-code">Stock code</label><input id="v@(i)-code" class="p-input p-code" name="Variants[@i].StockCode" value="@g.StockCode" maxlength="64" autocomplete="off" spellcheck="false"></div>
+            <div class="p-field"><label for="v@(i)-price">Price (VAT included, ₺)</label><input id="v@(i)-price" class="p-input p-num" name="Variants[@i].Price" value="@g.Price" inputmode="decimal" autocomplete="off" data-price></div>
+            <div class="p-field"><label for="v@(i)-vat">VAT %</label>
+              <select id="v@(i)-vat" class="p-select" name="Variants[@i].VatRate" data-vat>
+                @foreach (var o in VatRates(g.VatRate))
+                {
+                  <option value="@o" selected="@(o == g.VatRate)">%@o</option>
+                }
+              </select>
+            </div>
+            <div class="p-field"><span class="p-variant__label">Excluding VAT</span><output class="p-variant__net" data-net aria-live="polite">@VariantsModel.VatExcluding(g)</output></div>
+            <div class="p-field"><label for="v@(i)-quantity">Stock count</label><input id="v@(i)-quantity" class="p-input p-num" type="number" min="0" name="Variants[@i].StockCount" value="@g.StockCount" inputmode="numeric" placeholder="not tracked"></div>
+            <div class="p-field"><label for="v@(i)-stock">Stock status</label>
+              <select id="v@(i)-stock" class="p-select" name="Variants[@i].StockStatus">
+                <option value="InStock" selected="@(g.StockStatus == StockStatus.InStock)">In stock</option>
+                <option value="MadeToOrder" selected="@(g.StockStatus == StockStatus.MadeToOrder)">Made to order</option>
+                <option value="SoldOut" selected="@(g.StockStatus == StockStatus.SoldOut)">Sold out</option>
+              </select>
+            </div>
+            <div class="p-field"><label for="v@(i)-deadline">Deadline (day)</label><input id="v@(i)-deadline" class="p-input p-num" type="number" min="0" max="3650" name="Variants[@i].DeadlineDay" value="@g.DeadlineDay" inputmode="numeric"></div>
+            <div class="p-field p-field--box"><label class="p-box"><input class="p-check" asp-for="Variants[i].Active"> Active</label></div>
+          </div>
+          <span class="p-sort__buttons">
+            <button type="button" data-sort-up aria-label="Move up: @g.Name">↑</button>
+            <button type="button" data-sort-down aria-label="Move down: @g.Name">↓</button>
+          </span>
+        </li>
+      }
+    </ol>
+  </div>
+
+  <div class="p-card p-variant p-variant--new">
+    <div class="p-card__h"><h2>New variant</h2><span class="p-hint">Not added if left empty.</span></div>
+    <div class="p-variant__fields">
+      <div class="p-field p-variant__name"><label for="new-name">Name</label><input id="new-name" class="p-input" name="New.Name" value="@Model.New.Name" maxlength="256" placeholder="for example 180 cm"></div>
+      <div class="p-field"><label for="new-dimension">Dimension</label><input id="new-dimension" class="p-input" name="New.Dimension" value="@Model.New.Dimension" maxlength="256"></div>
+      <div class="p-field"><label for="new-code">Stock code</label><input id="new-code" class="p-input p-code" name="New.StockCode" value="@Model.New.StockCode" maxlength="64" autocomplete="off" spellcheck="false"></div>
+      <div class="p-field"><label for="new-price">Price (VAT included, ₺)</label><input id="new-price" class="p-input p-num" name="New.Price" value="@Model.New.Price" inputmode="decimal" autocomplete="off" data-price></div>
+      <div class="p-field"><label for="new-vat">VAT %</label>
+        <select id="new-vat" class="p-select" name="New.VatRate" data-vat>
+          @foreach (var o in VatRates(Model.New.VatRate))
+          {
+            <option value="@o" selected="@(o == Model.New.VatRate)">%@o</option>
+          }
+        </select>
+      </div>
+      <div class="p-field"><span class="p-variant__label">Excluding VAT</span><output class="p-variant__net" data-net aria-live="polite">@VariantsModel.VatExcluding(Model.New)</output></div>
+      <div class="p-field"><label for="new-quantity">Stock count</label><input id="new-quantity" class="p-input p-num" type="number" min="0" name="New.StockCount" value="@Model.New.StockCount" inputmode="numeric" placeholder="not tracked"></div>
+      <div class="p-field"><label for="new-stock">Stock status</label>
+        <select id="new-stock" class="p-select" name="New.StockStatus">
+          <option value="InStock" selected="@(Model.New.StockStatus == StockStatus.InStock)">In stock</option>
+          <option value="MadeToOrder" selected="@(Model.New.StockStatus == StockStatus.MadeToOrder)">Made to order</option>
+          <option value="SoldOut" selected="@(Model.New.StockStatus == StockStatus.SoldOut)">Sold out</option>
+        </select>
+      </div>
+      <div class="p-field"><label for="new-deadline">Deadline (day)</label><input id="new-deadline" class="p-input p-num" type="number" min="0" max="3650" name="New.DeadlineDay" value="@Model.New.DeadlineDay" inputmode="numeric"></div>
+      <div class="p-field p-field--box"><label class="p-box"><input class="p-check" asp-for="New.Active"> Active</label></div>
+    </div>
+  </div>
+
+  @if (Model.LowPriceAsked)
+  {
+    <label class="p-box p-alert p-alert--bad"><input type="checkbox" class="p-check" name="LowPriceConfirmation" value="true"> I confirm the low price: this variant will really be sold at this price.</label>
+  }
+  <div class="p-form__alt">
+    <button class="p-btn p-btn--teal" type="submit">Save</button>
+    <span class="p-hint">Saving is one operation: all variant changes are written together.</span>
+  </div>
+</form>
+
+@functions {
+    /// <summary>VAT options; the stored rate is added if it is not in the list (so the value is not lost).</summary>
+    static IEnumerable<string> VatRates(string? existing)
+    {
+        var list = VariantsModel.VatOptions.Select(AmountText.Ratio).ToList();
+        if (existing is { Length: > 0 } m && !list.Contains(m)) list.Insert(0, m);
+        return list;
+    }
+}

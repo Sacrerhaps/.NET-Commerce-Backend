@@ -1,0 +1,140 @@
+@page "/admin/products/{id:int}/bundle"
+@model BundleModel
+@using CommerceBackend.Web.Shared
+@{
+    ViewData["Title"] = Model.Title!.Name; ViewData["Kicker"] = "Product edit · Bundle parts"; ViewData["Menu"] = "product";
+    var o = Model.Preview!;
+}
+<link rel="stylesheet" href="~/css/panel-category.css" asp-append-version="true">
+<script src="~/js/panel-confirmation-button.js" asp-append-version="true" defer></script>
+<partial name="_ProductTabs" model="Model" />
+
+<div class="p-tab-card">
+  @if (!Model.IsBundle)
+  {
+    <p class="p-alert p-alert--warning" role="note">This product is not marked as a bundle. To add parts, first mark it as "Bundle" on the <a class="p-link" href="/admin/products/@Model.Id/basic">Basic tab</a>.</p>
+  }
+
+  <div class="p-card" aria-label="Price preview">
+    <div class="p-card__h"><h2>Price preview</h2><span class="p-mono">using saved values</span></div>
+    <div class="p-bundle__summary">
+      <div><span class="p-mono">Sum of parts</span><b>@MoneyMath.Show(o.PartSum)</b><small class="p-hint">Default parts: price effect × quantity</small></div>
+      <div><span class="p-mono">Bundle price</span><b>@(o.BundlePrice is { } t ? MoneyMath.Show(t) : "—")</b><small class="p-hint">Price of the default variant (the storefront price)</small></div>
+      <div><span class="p-mono">Difference</span><b>@(o.Difference is { } f ? MoneyMath.Show(f) : "—")</b><small class="p-hint">Bundle price − sum of parts</small></div>
+    </div>
+    @if (o.BundlePrice is null)
+    {
+      <p class="p-alert p-alert--warning" role="note">The bundle has no active variant. Enter the bundle price on the <a class="p-link" href="/admin/products/@Model.Id/variants">Variants and price</a> tab.</p>
+    }
+    else if (o.DifferenceWarning)
+    {
+      <p class="p-alert p-alert--warning" role="alert">
+        The sum of parts and the bundle price differ by @MoneyMath.Show(Math.Abs(o.Difference!.Value)) (more than 1). When a customer removes a part, the price will be wrong.
+        @if (o.GoesNegative) {<b> If all default parts are removed the price goes negative; reduce the price effects of the parts or raise the bundle price.</b>}
+      </p>
+    }
+    else if (Model.Rows.Count > 0)
+    {
+      <p class="p-hint">The parts match the bundle price (the difference does not exceed 1).</p>
+    }
+    @if (o.TotalWithOptionals is { } h && o.BundlePrice is { } t2 && h != t2)
+    {
+      <p class="p-hint">With all optional parts added: @MoneyMath.Show(h).</p>
+    }
+  </div>
+
+  <div class="p-card">
+    <div class="p-card__h"><h2>Add part</h2></div>
+    <form method="get" class="p-bundle__search" role="search">
+      <input class="p-input" type="search" name="search" value="@Model.Search" placeholder="Product name, manufacturer code or stock code" aria-label="Search for a product to add as a part">
+      <button class="p-btn p-btn--ghost" type="submit">Search</button>
+    </form>
+    @if (Model.Search is not null)
+    {
+      if (Model.Candidates.Count == 0)
+      {
+        <p class="p-hint">No product found for "@Model.Search".</p>
+      }
+      else
+      {
+        <table class="p-table p-table--frequent">
+          <thead><tr><th>Product</th><th>Price</th><th></th></tr></thead>
+          <tbody>
+          @foreach (var a in Model.Candidates)
+          {
+            <tr>
+              <td data-label="Product"><b>@a.Name</b> <small class="p-hint">@(a.Code ?? "Added manually")</small> @if (!a.Active) {<span class="p-tag">Inactive</span>}</td>
+              <td class="p-num" data-label="Price">@(a.Price is { } af ? MoneyMath.Show(af) : "—")</td>
+              <td class="p-num">
+                @if (a.Block is { } block)
+                {
+                  <span class="p-hint">@block</span>
+                }
+                else
+                {
+                  <form method="post" asp-page-handler="Add" asp-route-id="@Model.Id">
+                    <input type="hidden" name="Version" value="@Model.Version">
+                    <input type="hidden" name="PartProductId" value="@a.Id">
+                    <button class="p-btn p-btn--ghost p-btn--sm" type="submit" disabled="@(!Model.IsBundle)">Add as part</button>
+                  </form>
+                }
+              </td>
+            </tr>
+          }
+          </tbody>
+        </table>
+      }
+    }
+    else
+    {
+      <p class="p-hint">An added part starts with quantity 1 as a default part; its price effect is filled in with the part's own price.</p>
+    }
+  </div>
+
+  <div class="p-card">
+    <div class="p-card__h"><h2>Parts</h2><span class="p-mono">@Model.Rows.Count parts</span></div>
+    @if (Model.InactivePart > 0)
+    {
+      <p class="p-alert p-alert--warning" role="note">@Model.InactivePart part(s) inactive: a product that is not sold on the storefront is part of the bundle. Remove the part or publish the product again.</p>
+    }
+    @if (Model.Rows.Count == 0)
+    {
+      <p class="p-hint">This bundle has no parts.</p>
+    }
+    else
+    {
+      <form method="post" asp-route-id="@Model.Id" class="p-form" novalidate>
+        <input type="hidden" name="Version" value="@Model.Version">
+        <ol class="p-sort" data-sort>
+          @for (var i = 0; i < Model.Rows.Count; i++)
+          {
+            var p = Model.Rows[i];
+            <li class="p-sort__item p-bundle__part" data-sort-item data-sort-name="@p.Name">
+              <button type="button" class="p-sort__hold" data-sort-handle aria-label="Drag: @p.Name">⋮⋮</button>
+              <span class="p-kat__name">
+                <a class="p-link" href="/admin/products/@p.PartProductId/basic">@p.Name</a>
+                <small>@(p.Code ?? "Added manually")@(p.PartPrice is { } pf ? " · own price " + MoneyMath.Show(pf) : "")</small>
+                @if (!p.Active) {<span class="p-row-warning">Inactive product</span>}
+              </span>
+              <input type="hidden" name="Parts[@i].Id" value="@p.Id">
+              <input type="hidden" name="Order" value="@p.Id">
+              <span class="p-bundle__fields">
+                <label>Quantity <input class="p-input p-bundle__quantity" name="Parts[@i].Quantity" value="@p.Quantity" inputmode="numeric" autocomplete="off" aria-label="Quantity: @p.Name"></label>
+                <label>Price effect <input class="p-input p-bundle__price" name="Parts[@i].PriceEffect" value="@p.PriceEffect" inputmode="decimal" autocomplete="off" aria-label="Price effect (per part, VAT included): @p.Name"></label>
+                <label><input type="checkbox" class="p-check" name="Parts[@i].Default" value="true" checked="@p.Default"> Default part</label>
+                <label><input type="checkbox" class="p-check" name="Parts[@i].Remove" value="true" checked="@p.Remove"> Remove</label>
+              </span>
+              <span class="p-sort__buttons">
+                <button type="button" data-sort-up aria-label="Move up: @p.Name">↑</button>
+                <button type="button" data-sort-down aria-label="Move down: @p.Name">↓</button>
+              </span>
+            </li>
+          }
+        </ol>
+        <p class="p-hint">A "Default part" is included in the bundle price; if the customer removes it, the price drops by price effect × quantity. An unchecked part is optional; if the customer adds it, price effect × quantity is added. Price effect is per part and includes VAT (for example 90.000 or 1.250,50).</p>
+        <div><button class="p-btn p-btn--teal" type="submit" data-confirmation-needed data-confirmation-selected="input[name$='.Remove']:checked"
+                     data-confirmation-title-text="Remove the selected parts?" data-confirmation-summary-text="The parts you marked will be removed from the bundle.">Save</button></div>
+      </form>
+    }
+  </div>
+</div>

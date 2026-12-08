@@ -1,0 +1,24 @@
+@* Sign-in and password setup: no menu, a centered card. Uses the same style file as the panel; unlike the panel it does not follow the system dark mode. *@
+@{ ViewData["ThemeSystem"] = false; }
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>@(ViewData["Title"] ?? "Sign in") · Admin</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<partial name="_ThemeInit" />
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="stylesheet" href="~/css/panel.css" asp-append-version="true">
+</head>
+<body class="p-body p-auth">
+<main class="p-auth__box">
+  <a class="p-brand" href="/" aria-label="Admin"><span class="p-wordmark">Commerce Admin</span><span class="p-mono" aria-hidden="true">Admin</span></a>
+  <div class="p-card p-form">
+    <h1 class="p-auth__h">@ViewData["Title"]</h1>
+    @RenderBody()
+  </div>
+</main>
+</body>
+</html>
