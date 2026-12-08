@@ -6,6 +6,10 @@ Runs in production at https://casellaofismobilya.com (storefront; the admin pane
 
 An ASP.NET Core 10 backend and admin panel for a small furniture shop. Staff manage the product catalog, content pages, menus, redirects, legal texts, site settings, media and incoming contact requests. A separate storefront reads the published data. This repo has no storefront.
 
+![Admin product list with status, price and stock](docs/images/admin-products.png)
+
+![Bulk price change preview listing old and new prices before anything is written](docs/images/admin-bulk-preview.png)
+
 ## Why it exists
 
 The people who run the shop are not developers. They change prices and stock in bulk, edit pages and menus, publish legal texts and answer quote requests. A mistake in any of these shows on the public site.
